@@ -326,8 +326,9 @@ taskadministrator/
 │  │  ├─ kanban/             カンバン                                        … Phase 2
 │  │  ├─ planner/            今日・今週                                      … Phase 2
 │  │  ├─ calendar/           カレンダー                                      … Phase 2
+│  │  ├─ shortcuts/          ショートカット一覧                              … Phase 3
 │  │  └─ backup/             データ管理（エクスポート・インポート）          … Phase 4
-│  ├─ components/            共通部品（Icon, TaskParts=Checkbox/TaskRow/チップ, Dialog, ConfirmDialog, Toasts, Groups=パネル見出し・折りたたみ一覧, InlineAdd=1行追加欄, Menu=操作メニュー, dnd.js=ドラッグの共通処理, memo.js）
+│  ├─ components/            共通部品（Icon, TaskParts=Checkbox/TaskRow/チップ, Dialog, ConfirmDialog, Toasts, Groups=パネル見出し・折りたたみ一覧, InlineAdd=1行追加欄, Menu=操作メニュー, dnd.js=ドラッグの共通処理, memo.js, focus.js=フォーカスの戻り先・確認つき削除, modalStack.js=表示中のモーダルの重なり順）
 │  ├─ domain/                task.js（検証・正規化）, dates.js（月・週の範囲を含む）, selectors.js（分類・集計・並び順）, views.js（カンバン・今日／今週・カレンダーの集計とドラッグ時の日付変更）, id.js, desktop.js（起動コマンド）, ico.js, backup.js（Phase 4）
 │  ├─ data/                  db.js（接続・移行）, taskRepository.js, metaRepository.js・sync.js（Phase 4）
 │  ├─ state/                 store.js, actions.js, sessionState.js（画面を切り替えても保つ表示状態）
@@ -454,6 +455,8 @@ object-src 'none'
 | 異常系 | 保存失敗・容量超過・サイトデータ禁止・不正 JSON | IndexedDB の失敗を注入するテスト用フック、T14 と同じプロファイル設定 |
 | 実機確認 | Edge（Windows）、MS-IME、ポリシー環境 | env-check と手動チェックリスト（Phase 5） |
 | 見た目 | 1920／1440／1280／1024／768px | E2E でスクリーンショットを取得し目視確認 |
+| 性能 | 5,000 件で起動・操作の反映 | 起動はテスト側（Node）の時計で「再読み込みの指示 → 行の表示」を測る。ページ内の `performance.now()` は日付固定用の時計（`clock.install`）に置き換えられ、再読み込みをまたいで進むため起動時間には使わない（Phase 3 で判明。Phase 1・2 の起動時間はこの誤りで過大に出ていた）。操作の反映は同じページ内の差分なのでページ内で測る |
+| 日本語入力 | 変換確定の Enter で登録しないこと | Chromium の開発者向けプロトコル（`Input.imeSetComposition`）でブラウザに実際の変換中状態を作り、確定の Enter（keyCode 229）を送って確認（Phase 3）。MS-IME そのものの動作は実機で確認する |
 
 ---
 

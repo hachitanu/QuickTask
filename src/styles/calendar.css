@@ -215,7 +215,8 @@
 }
 
 .priority-low .priority-dot {
-  background: var(--neutral);
+  border: 1.5px solid var(--neutral);
+  background: none;
 }
 
 .calendar-more {

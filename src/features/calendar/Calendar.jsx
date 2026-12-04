@@ -288,7 +288,8 @@ const CalendarChip = memo(function CalendarChip({ task, today }) {
     >
       <button type="button" class="calendar-chip-main" tabIndex={-1} title={description} aria-label={description} onClick={() => openDetail(task.id)}>
         <span class="chip-mark" aria-hidden="true">
-          {done ? <Icon name="check" size={12} /> : dueOnly ? <Icon name="flag" size={12} /> : <span class="priority-dot" />}
+          {/* 色だけに頼らず形でも区別する: 完了 ✓／期限超過 ⚠／期限のみ 旗／優先度 高 ● 低 ○ */}
+          {done ? <Icon name="check" size={12} /> : overdue ? <Icon name="alert" size={12} /> : dueOnly ? <Icon name="flag" size={12} /> : <span class="priority-dot" />}
         </span>
         <span class="calendar-chip-title">{task.title}</span>
       </button>

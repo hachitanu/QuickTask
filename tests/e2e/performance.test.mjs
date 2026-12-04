@@ -1,5 +1,10 @@
 // 性能テスト（NFR-08）: タスク 5,000 件で、起動 1 秒以内・操作の反映 100ms 以内
 // 計測値はテスト環境の性能に左右されるため、結果を出力したうえで目標値で判定する。
+//
+// 起動時間はテスト側（Node）の時計で「再読み込みの指示 → タスクの行が表示される」までを測る。
+// ページ内の performance.now() は、日付を固定するための時計（clock.install）に置き換えられており、
+// 再読み込みをまたいで進み続けるため、ページを開いてからの時間としては使えない（Phase 3 で判明・修正）。
+// 操作の反映（追加・完了・画面切替など）は同じページ内の差分なので、ページ内の時計で正しく測れる。
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,11 +43,12 @@ test('性能: 5,000 件で起動 1 秒以内、追加・完了の反映 100ms �
 
   const startup = [];
   for (let i = 0; i < 3; i++) {
-    await page.reload();
-    await waitReady(page);
+    const start = performance.now();
+    await page.reload({ waitUntil: 'commit' });
     await page.waitForSelector('.panel-today .task-row');
-    startup.push(await page.evaluate(() => Math.round(performance.now())));
+    startup.push(Math.round(performance.now() - start));
   }
+  await waitReady(page);
 
   const add = await page.evaluate(async () => {
     const input = document.querySelector('#quick-add-input');

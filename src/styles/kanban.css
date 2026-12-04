@@ -169,10 +169,10 @@
 /* 操作ボタンは幅を取らずカードの右上に重ねる（タスク名を広く使うため） */
 .kanban-card .menu-trigger {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 30px;
-  height: 30px;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
   background: var(--surface);
   box-shadow: -6px 0 6px var(--surface);
   opacity: 0;
