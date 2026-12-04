@@ -1,0 +1,819 @@
+/* ---- ボタン ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+}
+
+.btn-sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.btn-xs {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-sunken);
+}
+
+.btn-danger {
+  background: var(--danger-strong);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: var(--danger-text);
+}
+
+.btn-ghost {
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.btn-ghost.is-accent {
+  color: var(--accent-text);
+}
+
+.btn-ghost.is-accent:hover {
+  background: var(--accent-weak);
+}
+
+.btn-danger-ghost {
+  color: var(--danger-text);
+}
+
+.btn-danger-ghost:hover {
+  background: var(--danger-weak);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-subtle);
+}
+
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ---- 入力 ---- */
+.input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.input:hover {
+  border-color: var(--border-strong);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.input::placeholder {
+  color: var(--text-subtle);
+  opacity: 0.85;
+}
+
+/* ---- クイック追加 ---- */
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 680px;
+  height: 46px;
+  padding: 0 7px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--duration), box-shadow var(--duration);
+}
+
+.quick-add:hover {
+  border-color: var(--border-strong);
+}
+
+.quick-add.is-focused {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring), var(--shadow-md);
+}
+
+.quick-add.is-shaking {
+  animation: shake 240ms var(--ease-out);
+}
+
+@keyframes shake {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  90% { transform: translateX(2px); }
+}
+
+.quick-add-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--accent-weak);
+  color: var(--accent);
+}
+
+.quick-add-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+}
+
+.quick-add-input::placeholder {
+  color: var(--text-subtle);
+}
+
+.quick-add-hint {
+  display: flex;
+  gap: 3px;
+  padding-right: 6px;
+}
+
+.quick-add-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quick-add-submit:hover {
+  background: var(--accent-hover);
+}
+
+.quick-add-submit kbd {
+  border-color: rgb(255 255 255 / 0.35);
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
+}
+
+/* ---- パネル ---- */
+.panel {
+  padding: 18px 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.panel-count {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-sub {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.panel-footnote {
+  padding: 6px 8px 2px;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+/* ---- タスク行 ---- */
+.task-group + .task-group {
+  margin-top: 10px;
+}
+
+.group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 0 8px;
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.group-label.tone-danger {
+  color: var(--danger-text);
+}
+
+.group-label.tone-success {
+  color: var(--success-text);
+}
+
+.group-count {
+  color: var(--text-subtle);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-left: 2px;
+  border-radius: var(--radius-md);
+  transition: background var(--duration-fast);
+  animation: row-in var(--duration) var(--ease-out);
+}
+
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+
+.task-row:hover,
+.task-row:focus-within {
+  background: var(--row-hover);
+}
+
+.task-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px 10px 9px 4px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+}
+
+.task-row-main:focus-visible {
+  outline-offset: -2px;
+}
+
+.task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-meta {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-row.is-done .task-title {
+  color: var(--text-subtle);
+}
+
+/* 行の操作ボタン（行の右端に固定幅で表示。タスク名に重ねない＝誤クリックを防ぐ） */
+.task-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.row-action {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-subtle);
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+
+.row-action:hover {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+}
+
+/* ---- チェックボックス ---- */
+.checkbox {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.checkbox-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: transparent;
+  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), transform var(--duration-fast);
+}
+
+.checkbox-lg .checkbox-box {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+}
+
+.checkbox:hover .checkbox-box {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.checkbox:active .checkbox-box {
+  transform: scale(0.9);
+}
+
+.checkbox[aria-checked="true"] .checkbox-box {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+/* ---- チップ・優先度 ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-weak);
+  color: var(--neutral-text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.tone-neutral {
+  background: transparent;
+  padding: 0 4px;
+  color: var(--text-subtle);
+}
+
+.chip.tone-warning {
+  background: var(--warning-weak);
+  color: var(--warning-text);
+}
+
+.chip.tone-danger {
+  background: var(--danger-weak);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.chip.tone-success {
+  background: var(--success-weak);
+  color: var(--success-text);
+}
+
+.chip-category {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.chip.priority-high {
+  background: var(--danger-weak);
+  color: var(--danger-text);
+  font-weight: 700;
+}
+
+.chip.priority-medium {
+  background: var(--warning-weak);
+  color: var(--warning-text);
+  font-weight: 700;
+}
+
+.chip.priority-low {
+  background: var(--neutral-weak);
+  color: var(--neutral-text);
+  font-weight: 700;
+}
+
+
+/* ---- 空状態 ---- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  text-align: center;
+}
+
+.empty-state.is-compact {
+  padding: 20px 12px 18px;
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--text-subtle);
+}
+
+.is-compact .empty-state-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.empty-state-title {
+  font-weight: 600;
+}
+
+.empty-state-text {
+  max-width: 360px;
+  color: var(--text-subtle);
+  font-size: 13px;
+}
+
+/* ---- 通知 ---- */
+.toast-region {
+  position: fixed;
+  inset: auto 0 24px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 300px;
+  max-width: 560px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--text);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  animation: toast-in var(--duration) var(--ease-out);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+.toast-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.toast-success .toast-icon {
+  background: var(--success);
+}
+
+.toast-info .toast-icon {
+  background: var(--accent);
+}
+
+.toast-error .toast-icon {
+  background: var(--danger);
+}
+
+.toast-body {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+  flex-wrap: wrap;
+}
+
+.toast-message {
+  font-weight: 600;
+}
+
+.toast-detail {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.72);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast-action {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toast-action:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.toast-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.toast-close:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.toast :focus-visible {
+  outline-color: #fff;
+}
+
+/* ---- 操作メニュー（ポップオーバー） ---- */
+.menu {
+  position: fixed;
+  inset: auto;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+
+.menu-item:disabled {
+  color: var(--text-subtle);
+  cursor: default;
+}
+
+.menu-item[aria-checked="true"] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.menu-item.is-danger {
+  color: var(--danger-text);
+}
+
+.menu-item-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: currentColor;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+/* ---- 行内のタスク追加（今日・今週、カレンダー） ---- */
+.inline-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-subtle);
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.inline-add:focus-within {
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+  color: var(--accent);
+}
+
+.inline-add.is-shaking {
+  animation: shake 240ms var(--ease-out);
+}
+
+.inline-add-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.inline-add-input::placeholder {
+  color: var(--text-subtle);
+}
+
+/* ---- ドラッグできる行（カレンダーの日付未設定など） ---- */
+.task-row.is-draggable {
+  cursor: grab;
+}
+
+.drag-handle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 14px;
+  margin-left: 2px;
+  color: var(--border-strong);
+}
+
+.task-row.is-draggable:hover .drag-handle {
+  color: var(--text-subtle);
+}
+
+.task-row.is-dragging {
+  opacity: 0.4;
+}
+
+/* 2 段表示（幅の狭いパネル） */
+.task-list.is-stacked .task-row-main {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.task-list.is-stacked .task-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task-list.is-stacked .task-meta {
+  flex-wrap: wrap;
+}
+
+.task-list.is-stacked .task-meta:empty {
+  display: none;
+}
+
+.task-list.is-stacked .chip.tone-neutral {
+  padding: 0;
+}
+
+/* 同じ内容の通知の回数 */
+.toast-count {
+  margin-left: 4px;
+  color: rgb(255 255 255 / 0.7);
+  font-weight: 500;
+}
+
+/* フォーカスの戻り先として一時的にフォーカスする見出し（枠は控えめに） */
+h1[tabindex="-1"]:focus-visible,
+h2[tabindex="-1"]:focus-visible {
+  outline-offset: 4px;
+  border-radius: 4px;
+}

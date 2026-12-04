@@ -1,0 +1,211 @@
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+
+.dashboard-main,
+.dashboard-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.panel-today {
+  border-color: #dcdcd5;
+  box-shadow: var(--shadow-sm);
+}
+
+.panel-today .panel-title {
+  font-size: 16px;
+}
+
+.is-done-group {
+  margin-top: 14px !important;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.day-label {
+  color: var(--text-muted);
+}
+
+.show-more {
+  margin: 6px 0 2px 4px;
+}
+
+.show-more .is-flipped {
+  transform: rotate(180deg);
+}
+
+/* ---- 進捗 ---- */
+.progress-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 6px 0 14px;
+}
+
+.progress-ring {
+  position: relative;
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+}
+
+.progress-ring-track {
+  fill: none;
+  stroke: var(--surface-sunken);
+  stroke-width: 8;
+}
+
+.progress-ring-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms var(--ease-out), stroke var(--duration);
+}
+
+.progress-ring.is-complete .progress-ring-value {
+  stroke: var(--success);
+}
+
+.progress-ring-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.progress-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.progress-label {
+  color: var(--text-subtle);
+  font-weight: 600;
+}
+
+.progress-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-bar {
+  height: 6px;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+
+.progress-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 500ms var(--ease-out);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.stat {
+  padding: 0 4px;
+}
+
+.stat + .stat {
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.stat dt {
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stat dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 2px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat.is-danger dd {
+  color: var(--danger-text);
+}
+
+.stat-sub {
+  color: var(--success-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- Inbox ---- */
+.panel-inbox .task-row-main {
+  padding-right: 4px;
+}
+
+.panel-hint {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: -2px 0 4px;
+  padding: 0 8px;
+  color: var(--text-subtle);
+  font-size: 11px;
+}
+
+.panel-hint .dot-sep {
+  margin: 0 4px;
+}
+
+/* ---- レスポンシブ ---- */
+@media (max-width: 1279px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 今日 → 進捗 → Inbox → 今週 の順に並べる */
+  .dashboard-main,
+  .dashboard-side {
+    display: contents;
+  }
+  .panel-today { order: 1; }
+  .panel-progress { order: 2; }
+  .panel-inbox { order: 3; }
+  .panel-week { order: 4; }
+}

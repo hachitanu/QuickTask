@@ -1,0 +1,170 @@
+/* ③ 今日・今週 */
+.page-header-actions {
+  margin-left: auto;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.planner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.week-strip {
+  margin-bottom: 20px;
+}
+
+.week-strip-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.week-strip-range {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.week-strip-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.date-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.date-pick .input {
+  width: 150px;
+  height: 30px;
+  font-size: 13px;
+}
+
+.week-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strip-days {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.strip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color var(--duration-fast), background var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.strip-day:hover {
+  border-color: var(--border-strong);
+}
+
+.strip-day.is-today {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.strip-day[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.strip-weekday {
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.strip-day.is-weekend .strip-weekday {
+  color: var(--text-muted);
+}
+
+.strip-day.is-today .strip-weekday {
+  color: var(--accent-text);
+}
+
+.strip-date {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.strip-day.has-overdue .strip-dot {
+  background: var(--danger);
+}
+
+.strip-day[aria-pressed="true"] .strip-weekday,
+.strip-day[aria-pressed="true"] .strip-count {
+  color: rgb(255 255 255 / 0.9);
+}
+
+.strip-day[aria-pressed="true"] .strip-dot {
+  background: #fff;
+}
+
+.panel-header .panel-toggle {
+  margin-left: auto;
+}
+
+.day-add-button {
+  margin: 2px 0 4px;
+}
+
+.day-add {
+  margin: 6px 0 8px;
+}

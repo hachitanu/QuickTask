@@ -1,0 +1,325 @@
+/* 全体レイアウト: サイドバー + (上部バー / コンテンツ) */
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  height: 100vh;
+}
+
+.main {
+  min-width: 0;
+  height: 100vh;
+  overflow-y: auto;
+  scroll-padding-top: 88px;
+}
+
+/* ---- サイドバー ---- */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100vh;
+  padding: 18px 12px 16px;
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+
+.nav-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.nav-item[aria-current="page"] .icon {
+  color: var(--accent);
+}
+
+.sidebar-section {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.count-badge {
+  margin-left: auto;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.sidebar-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+}
+
+/* ナビの数字キーのヒント（ホバー・フォーカス・表示中の画面で表示） */
+.nav-key {
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.nav-item:hover .nav-key,
+.nav-item:focus-visible .nav-key,
+.nav-item[aria-current="page"] .nav-key {
+  opacity: 1;
+}
+
+/* Inbox の件数が増えたときに軽く弾む */
+.count-badge.is-bump {
+  animation: badge-bump 420ms var(--ease-out);
+}
+
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); background: var(--accent-weak); color: var(--accent-text); }
+  100% { transform: scale(1); }
+}
+
+.sidebar-version {
+  padding: 0 12px;
+}
+
+/* ---- 上部バー ---- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 16px var(--gutter) 12px;
+  background: linear-gradient(var(--bg) 78%, rgb(246 246 243 / 0));
+}
+
+/* ---- コンテンツ ---- */
+.content {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 8px var(--gutter) 56px;
+}
+
+/* カンバン・カレンダーは画面幅いっぱいに使う */
+.content[data-route="kanban"],
+.content[data-route="calendar"] {
+  max-width: none;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.page-summary {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.page-summary strong {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-summary .text-danger strong {
+  color: var(--danger-text);
+}
+
+/* ---- 狭い画面: サイドバーをアイコンのみに ---- */
+@media (max-width: 1279px) {
+  .sidebar {
+    align-items: center;
+    padding-inline: 10px;
+  }
+  .brand {
+    padding: 0;
+  }
+  .nav-label,
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .nav-list {
+    align-items: center;
+  }
+  .nav-key {
+    display: none;
+  }
+  .nav-item,
+  .sidebar-stat {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .sidebar-footer {
+    align-items: center;
+  }
+  .sidebar-section {
+    width: 44px;
+  }
+  .sidebar-stat {
+    position: relative;
+  }
+  .sidebar-stat .count-badge {
+    position: absolute;
+    top: 0;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    line-height: 18px;
+    font-size: 11px;
+  }
+}
+
+/* ---- 起動失敗画面 ---- */
+.error-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+.error-card {
+  width: min(620px, 100%);
+  padding: 36px 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.error-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--danger-weak);
+  color: var(--danger-text);
+}
+
+.error-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.error-lead {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.error-heading {
+  margin: 20px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.error-list {
+  margin: 0 0 4px;
+  padding-left: 1.4em;
+}
+
+.error-list li + li {
+  margin-top: 4px;
+}
+
+.error-card .btn {
+  margin-top: 24px;
+}
+
+.error-technical {
+  margin-top: 20px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}

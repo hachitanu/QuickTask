@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="%CSP%">
+<title>QuickTask サンプルデータ（開発・デモ用）</title>
+<style>%STYLE%</style>
+</head>
+<body>
+<main>
+  <h1>QuickTask サンプルデータ <small>開発・デモ用</small></h1>
+  <p>今日の日付を基準にしたサンプルタスク（期限超過・持ち越し・今日・今週・Inbox など 13 件）を、この PC の QuickTask に追加します。</p>
+  <ul>
+    <li>サンプルの ID は <code>demo-</code> で始まります。「サンプルを削除」はそれだけを消し、自分で登録したタスクには触れません。</li>
+    <li>QuickTask を開いている場合は、操作後に再読み込みしてください。</li>
+    <li><strong>会社 PC には配布しないでください</strong>（配布するのは <code>dist/QuickTask.html</code> だけです）。</li>
+  </ul>
+  <p class="count-line">現在のサンプル: <strong id="count">—</strong></p>
+  <p class="buttons">
+    <button id="add" type="button" disabled>サンプルを追加（入れ直し）</button>
+    <button id="remove" type="button" disabled>サンプルを削除</button>
+  </p>
+  <p id="status" role="status" data-kind="info">読み込み中…</p>
+</main>
+<script>%SCRIPT%</script>
+</body>
+</html>

@@ -1,0 +1,567 @@
+/* ---- ダイアログ共通 ---- */
+.dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xl);
+}
+
+.dialog[open] {
+  animation: dialog-in var(--duration) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: rgb(29 33 37 / 0.34);
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+}
+
+/* ---- 確認ダイアログ ---- */
+.dialog-confirm {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.confirm {
+  padding: 24px 24px 20px;
+}
+
+.confirm-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.confirm-message {
+  margin-top: 8px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+/* ---- タスク詳細 ---- */
+.detail {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px 14px 10px 16px;
+}
+
+.detail-header .checkbox {
+  margin-top: 4px;
+}
+
+.detail-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-title-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 20px;
+  font-weight: 700;
+  transition: border-color var(--duration-fast), background var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.detail-title-input:hover {
+  background: var(--hover);
+}
+
+.detail-title-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--focus-ring);
+}
+
+.detail-title-input.is-done {
+  color: var(--text-subtle);
+}
+
+.field-error {
+  margin: 4px 10px 0;
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 24px;
+  padding: 6px 24px 20px;
+}
+
+.detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.detail-description {
+  flex: 1;
+  height: auto;
+  min-height: 220px;
+  max-height: 55vh;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.65;
+  field-sizing: content;
+}
+
+.detail-props {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-label {
+  padding: 0;
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.field-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -8px;
+  color: var(--warning-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* セグメント切替（ネイティブのラジオボタンを使い、矢印キー操作を保つ） */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+}
+
+.segment {
+  position: relative;
+  flex: 1;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment span {
+  display: block;
+  padding: 5px 4px;
+  border-radius: 7px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  transition: background var(--duration-fast), color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.segment:hover span {
+  color: var(--text);
+}
+
+.segment input:checked + span {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.segment input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.segment-inbox input:checked + span { color: var(--status-inbox-text); }
+.segment-doing input:checked + span { color: var(--status-doing-text); }
+.segment-done input:checked + span { color: var(--success-text); }
+.segment-high input:checked + span { color: var(--danger-text); }
+.segment-medium input:checked + span { color: var(--warning-text); }
+.segment-low input:checked + span { color: var(--neutral-text); }
+
+.input-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.quick-date {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+}
+
+.quick-date:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.quick-date.is-active {
+  border-color: var(--accent);
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: #fbfbf9;
+}
+
+.detail-meta {
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.save-indicator {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-subtle);
+}
+
+.save-state.is-saved {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.save-state.is-error {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+@media (max-width: 839px) {
+  .detail-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-description {
+    min-height: 120px;
+  }
+  .detail-footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- デスクトップアプリとして使う ---- */
+.dialog-desktop {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.desktop-guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 14px 4px 24px;
+}
+
+.desktop-guide-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.desktop-guide-body {
+  padding: 4px 24px 20px;
+}
+
+.desktop-guide-lead {
+  color: var(--text-muted);
+}
+
+.guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.guide-steps > li {
+  position: relative;
+  padding-left: 36px;
+  counter-increment: step;
+}
+
+.guide-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.guide-steps h3 {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.guide-steps p {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.optional {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.command-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+
+.command-text {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-all;
+  resize: none;
+  field-sizing: content; /* 内容の行数に合わせる（未対応のブラウザでは rows の高さ） */
+}
+
+.command-text:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.command-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 6px;
+}
+
+.command-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.command-hint.is-success {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.command-hint.is-error,
+.desktop-guide-warning {
+  color: var(--danger-text);
+}
+
+.desktop-guide-warning {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.desktop-guide-warning .icon {
+  flex: none;
+  margin-top: 3px;
+}
+
+.desktop-guide-more {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.desktop-guide-more summary {
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.desktop-guide-more ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--text-muted);
+}
+
+.desktop-guide-more code,
+.desktop-guide-more kbd,
+.command-hint kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.desktop-guide-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: #fbfbf9;
+}
+
+/* ---- ショートカット一覧 ---- */
+.dialog-shortcuts {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 14px 4px 24px;
+}
+
+.shortcuts-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.shortcuts-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 28px;
+  padding: 12px 24px 22px;
+}
+
+.shortcuts-group h3 {
+  margin-bottom: 6px;
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shortcuts-group dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.shortcut-item dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  align-items: center;
+}
+
+.shortcut-item dd {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.shortcut-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.shortcut-plus,
+.shortcut-or {
+  color: var(--text-subtle);
+  font-size: 11px;
+}
+
+.shortcuts-note {
+  grid-column: 1 / -1;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+@media (max-width: 719px) {
+  .shortcuts-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "quicktask",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QuickTask - Microsoft Edge だけで動く個人向けタスク管理アプリ（静的HTML + IndexedDB）",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "build:demo": "node tools/demo/build-demo.mjs",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
+    "verify:env": "node tools/verify/verify-env.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1"
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  }
+}

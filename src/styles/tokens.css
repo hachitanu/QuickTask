@@ -1,0 +1,99 @@
+/* デザイントークン（SCREEN_DESIGN.md §2）
+   色の組み合わせは文字コントラスト 4.5:1 以上を確認済み。 */
+:root {
+  /* 面 */
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-sunken: #efefeb;
+  --hover: rgb(29 33 37 / 0.045);
+  --row-hover: #f5f5f3; /* 白いパネル上の行ホバー */
+  --pressed: rgb(29 33 37 / 0.08);
+  --border: #e4e4df;
+  --border-strong: #cfcfc8;
+
+  /* 文字 */
+  --text: #1d2125;
+  --text-muted: #4b5260;
+  --text-subtle: #636a77;
+
+  /* アクセント */
+  --accent: #4655d4;
+  --accent-hover: #3a48c2;
+  --accent-weak: #eceefc;
+  --accent-text: #3440b0;
+  --focus-ring: 0 0 0 3px rgb(70 85 212 / 0.28);
+
+  /* 意味を持つ色 */
+  --danger: #d93636;
+  --danger-weak: #fdecec;
+  --danger-text: #b42323;
+  --danger-strong: #c93030;
+  --warning: #e8930c;
+  --warning-weak: #fff3dc;
+  --warning-text: #8f5200;
+  --success: #1e8e4f;
+  --success-weak: #e6f5ec;
+  --success-text: #17703e;
+  --neutral: #9aa1ad;
+  --neutral-weak: #eef0f3;
+  --neutral-text: #4b5260;
+
+  --status-inbox: #7c5cdb;
+  --status-inbox-text: #5b3cc4;
+  --status-todo: #6b7280;
+  --status-doing: #2f6fdb;
+  --status-doing-text: #1f5bc4;
+
+  /* 文字 */
+  --font: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  /* 形 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* 影 */
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04);
+  --shadow-md: 0 8px 24px rgb(16 24 40 / 0.1), 0 2px 6px rgb(16 24 40 / 0.05);
+  --shadow-xl: 0 24px 64px rgb(16 24 40 / 0.18), 0 4px 12px rgb(16 24 40 / 0.06);
+
+  /* 動き */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration: 180ms;
+
+  /* レイアウト */
+  --sidebar-w: 232px;
+  --content-max: 1280px;
+  --gutter: 32px;
+}
+
+@media (max-width: 1279px) {
+  :root {
+    --sidebar-w: 72px;
+    --gutter: 24px;
+  }
+}
+
+@media (max-width: 719px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

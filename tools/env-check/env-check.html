@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickTask 動作環境チェック</title>
+<!--
+  QuickTask Phase 0 環境チェックページ
+  - 外部リソースを一切読み込みません（CDN・フォント・画像なし）。
+  - 外部への通信を行いません。
+  - IndexedDB にはテスト専用DB「quicktask-envcheck」だけを作成します（本番DBには触れません）。
+  使い方: 会社PCの Microsoft Edge でこのファイルを直接開き、結果を確認してください。
+          再読み込み・Edge再起動後に「起動回数」が増えていれば、データは保持されています。
+-->
+<style>
+  :root { color-scheme: light; --ok:#15803d; --warn:#b45309; --ng:#b91c1c; --info:#475569; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif; background:#f6f7f9; color:#1f2937; }
+  main { max-width: 960px; margin: 32px auto; padding: 0 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color:#64748b; font-size: 13px; }
+  .summary { display:flex; gap:12px; margin-bottom:16px; flex-wrap: wrap; }
+  .pill { background:#fff; border:1px solid #e5e7eb; border-radius: 10px; padding:10px 14px; font-size:13px; }
+  .pill b { font-size: 18px; margin-right: 4px; }
+  table { width:100%; border-collapse: collapse; background:#fff; border:1px solid #e5e7eb; border-radius: 10px; overflow:hidden; font-size: 13px; }
+  th, td { text-align:left; padding: 8px 12px; border-bottom:1px solid #f1f5f9; vertical-align: top; }
+  th { background:#f8fafc; color:#475569; font-weight:600; }
+  td.st { white-space: nowrap; font-weight: 600; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .ng { color: var(--ng); } .info { color: var(--info); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+  .actions { display:flex; gap:8px; margin: 16px 0; flex-wrap: wrap; }
+  button, label.btn { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 8px; border:1px solid #cbd5e1; background:#fff; cursor:pointer; }
+  button:hover, label.btn:hover { background:#f1f5f9; }
+  #log { white-space: pre-wrap; font-family: Consolas, monospace; font-size: 12px; background:#fff; border:1px solid #e5e7eb; border-radius: 10px; padding: 12px; min-height: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>QuickTask 動作環境チェック</h1>
+  <p class="lead">このページは外部通信を行いません。テスト用のIndexedDB「quicktask-envcheck」のみを使用します。</p>
+
+  <div class="summary" id="summary"></div>
+  <table>
+    <thead><tr><th style="width:28%">項目</th><th style="width:10%">結果</th><th>詳細</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+
+  <div class="actions">
+    <button id="btn-download" type="button">ダウンロードテスト（JSON保存）</button>
+    <label class="btn" for="file-input">ファイル読込テスト（JSON選択）</label>
+    <input id="file-input" type="file" accept="application/json,.json" hidden>
+    <button id="btn-persist" type="button">永続化をリクエスト</button>
+    <button id="btn-reset" type="button">テスト用DBを削除</button>
+  </div>
+  <div id="log" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var DB_NAME = 'quicktask-envcheck';
+  var results = [];
+  var tbody = document.getElementById('results');
+  var logEl = document.getElementById('log');
+  var STATUS_LABEL = { ok: 'OK', warn: '注意', ng: 'NG', info: '情報' };
+
+  function add(id, label, status, detail) {
+    results.push({ id: id, label: label, status: status, detail: String(detail) });
+    var tr = document.createElement('tr');
+    var td1 = document.createElement('td'); td1.textContent = label;
+    var td2 = document.createElement('td'); td2.className = 'st ' + status; td2.textContent = STATUS_LABEL[status];
+    var td3 = document.createElement('td'); var c = document.createElement('code'); c.textContent = String(detail); td3.appendChild(c);
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+    tbody.appendChild(tr);
+  }
+  function log(msg) { logEl.textContent += '[' + new Date().toLocaleTimeString('ja-JP') + '] ' + msg + '\n'; }
+  function errText(e) { return e ? (e.name || 'Error') + ': ' + (e.message || String(e)) : 'unknown'; }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var req;
+      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () { req.result.createObjectStore('kv', { keyPath: 'key' }); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+      req.onblocked = function () { reject(new Error('blocked')); };
+    });
+  }
+  function txDone(tx) {
+    return new Promise(function (resolve, reject) {
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error); };
+      tx.onabort = function () { reject(tx.error || new Error('aborted')); };
+    });
+  }
+  function reqP(req) {
+    return new Promise(function (resolve, reject) {
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  async function checkEnvironment() {
+    var brands = (navigator.userAgentData && navigator.userAgentData.brands || []).map(function (b) { return b.brand + ' ' + b.version; }).join(', ');
+    var isEdge = /Edg\//.test(navigator.userAgent);
+    add('env.browser', 'ブラウザ', isEdge ? 'ok' : 'info', (isEdge ? 'Microsoft Edge 検出' : 'Edge以外（検証用）') + ' / ' + (brands || navigator.userAgent));
+    add('env.protocol', '実行方式', location.protocol === 'file:' ? 'info' : 'ok',
+      'protocol=' + location.protocol + ' origin=' + location.origin);
+    add('env.secure', 'セキュアコンテキスト', window.isSecureContext ? 'ok' : 'warn', 'isSecureContext=' + window.isSecureContext);
+  }
+
+  async function checkIndexedDb() {
+    if (!('indexedDB' in window) || !window.indexedDB) { add('idb.available', 'IndexedDB 利用可否', 'ng', 'indexedDB が存在しません'); return; }
+    add('idb.available', 'IndexedDB 利用可否', 'ok', 'indexedDB API あり');
+    var db;
+    try { db = await openDb(); } catch (e) { add('idb.open', 'IndexedDB オープン', 'ng', errText(e) + '（ブラウザ設定やポリシーでサイトデータが禁止されている可能性）'); return; }
+    add('idb.open', 'IndexedDB オープン', 'ok', 'DB「' + DB_NAME + '」を開けました');
+
+    try {
+      var tx = db.transaction('kv', 'readwrite');
+      var store = tx.objectStore('kv');
+      var prev = await reqP(store.get('openCount'));
+      var first = await reqP(store.get('firstOpenedAt'));
+      var count = (prev ? prev.value : 0) + 1;
+      store.put({ key: 'openCount', value: count });
+      if (!first) store.put({ key: 'firstOpenedAt', value: new Date().toISOString() });
+      store.put({ key: 'lastOpenedAt', value: new Date().toISOString() });
+      await txDone(tx);
+      var firstAt = first ? first.value : '(今回が初回)';
+      add('idb.persist', 'データ保持（起動回数）', count > 1 ? 'ok' : 'info',
+        'このページの累計起動回数=' + count + ' / 初回=' + firstAt + (count > 1 ? '  → 再読み込み後もデータが保持されています' : '  → 再読み込み・Edge再起動後に回数が増えるか確認してください'));
+      window.__envCheckOpenCount = count;
+    } catch (e) { add('idb.persist', 'データ保持（起動回数）', 'ng', errText(e)); }
+
+    try {
+      var tx2 = db.transaction('kv', 'readwrite');
+      tx2.objectStore('kv').put({ key: 'abortProbe', value: 1 });
+      tx2.abort();
+      try { await txDone(tx2); } catch (ignore) { /* abort 期待どおり */ }
+      var probe = await reqP(db.transaction('kv').objectStore('kv').get('abortProbe'));
+      add('idb.atomic', 'トランザクションの原子性', probe ? 'ng' : 'ok', probe ? 'abort した書き込みが残っています' : 'abort した書き込みは破棄されました（インポートの一括置換に利用可能）');
+    } catch (e) { add('idb.atomic', 'トランザクションの原子性', 'ng', errText(e)); }
+    db.close();
+  }
+
+  async function checkStorageManager() {
+    if (!navigator.storage || !navigator.storage.estimate) { add('storage.api', 'StorageManager API', 'warn', 'navigator.storage が利用できません（容量・永続化の確認不可）'); return; }
+    try {
+      var est = await navigator.storage.estimate();
+      add('storage.estimate', '保存容量の目安', 'ok', '使用量=' + (est.usage / 1024).toFixed(1) + 'KB / 上限目安=' + (est.quota / 1024 / 1024 / 1024).toFixed(2) + 'GB');
+    } catch (e) { add('storage.estimate', '保存容量の目安', 'warn', errText(e)); }
+    try {
+      var persisted = await navigator.storage.persisted();
+      add('storage.persisted', '永続ストレージ（現在）', persisted ? 'ok' : 'warn',
+        persisted ? '永続化済み（ディスク逼迫時も自動削除されない）' : 'ベストエフォート（ディスク逼迫時にブラウザが削除する可能性あり）');
+    } catch (e) { add('storage.persisted', '永続ストレージ（現在）', 'warn', errText(e)); }
+  }
+
+  function checkMisc() {
+    try { localStorage.setItem('quicktask-envcheck', '1'); var v = localStorage.getItem('quicktask-envcheck'); localStorage.removeItem('quicktask-envcheck');
+      add('ls', 'localStorage', v === '1' ? 'ok' : 'ng', v === '1' ? '読み書き可' : '読み書き不可');
+    } catch (e) { add('ls', 'localStorage', 'ng', errText(e)); }
+    add('uuid', 'crypto.randomUUID', typeof crypto !== 'undefined' && crypto.randomUUID ? 'ok' : 'warn', typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : '利用不可（代替実装が必要）');
+    add('bc', 'BroadcastChannel（複数タブ同期）', 'BroadcastChannel' in window ? 'ok' : 'warn', 'BroadcastChannel' in window ? '利用可' : '利用不可');
+    add('dialog', '<dialog> 要素', typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype ? 'ok' : 'warn', 'showModal 対応');
+    var el = document.createElement('div');
+    add('dnd', 'ドラッグ＆ドロップ API', 'draggable' in el && 'ondragstart' in el ? 'ok' : 'ng', 'HTML Drag and Drop API');
+    var dl = 'download' in HTMLAnchorElement.prototype && typeof Blob === 'function' && !!URL.createObjectURL;
+    add('download', 'エクスポート（Blobダウンロード）', dl ? 'ok' : 'ng', dl ? 'a[download] + Blob URL 利用可（下のボタンで実際に保存を確認）' : '利用不可');
+    var fr = typeof FileReader === 'function' && typeof Blob.prototype.text === 'function';
+    add('fileread', 'インポート（ファイル読込）', fr ? 'ok' : 'ng', fr ? 'input[type=file] + File.text() 利用可' : '利用不可');
+    add('fsa', 'File System Access API', 'showSaveFilePicker' in window ? 'info' : 'info', 'showSaveFilePicker=' + ('showSaveFilePicker' in window) + '（将来の自動バックアップ候補。必須ではない）');
+    add('ws', 'writingsuggestions 属性', 'info', 'writingSuggestions in HTMLElement=' + ('writingSuggestions' in HTMLElement.prototype) + '（ブラウザの文章予測機能を入力欄で無効化できるか）');
+    add('sw', 'Service Worker', 'info', 'navigator.serviceWorker=' + (!!navigator.serviceWorker) + '（file:// では不要／サーバー配置時のみ検討）');
+    try {
+      var f = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date());
+      add('intl', '日付表示（Intl ja-JP）', 'ok', f);
+    } catch (e) { add('intl', '日付表示（Intl ja-JP）', 'warn', errText(e)); }
+  }
+
+  function checkClassicScript() {
+    return new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = './env-check-classic.js';
+      s.onload = function () { add('script.classic', '外部JS読込（通常script）', window.__envCheckClassicLoaded ? 'ok' : 'ng', window.__envCheckClassicLoaded ? '読込成功' : '読込したが実行されず'); resolve(); };
+      s.onerror = function () { add('script.classic', '外部JS読込（通常script）', 'ng', '読込失敗（env-check-classic.js が同じフォルダにあるか確認）'); resolve(); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function checkModuleScript() {
+    try {
+      var m = await import('./env-check-module.js');
+      add('script.module', '外部JS読込（ES Modules）', 'ok', '読込成功: ' + m.marker);
+    } catch (e) {
+      add('script.module', '外部JS読込（ES Modules）', location.protocol === 'file:' ? 'info' : 'ng',
+        errText(e) + (location.protocol === 'file:' ? '（file:// ではCORS制約により不可。成果物はビルドして通常scriptにする）' : ''));
+    }
+  }
+
+  async function checkFetchLocal() {
+    try {
+      var r = await fetch('./env-check-classic.js');
+      add('fetch.local', '同梱ファイルの fetch', 'ok', 'status=' + r.status);
+    } catch (e) {
+      add('fetch.local', '同梱ファイルの fetch', 'info', errText(e) + (location.protocol === 'file:' ? '（file:// では不可。設計上 fetch を使用しない）' : ''));
+    }
+  }
+
+  function checkNetwork() {
+    var entries = performance.getEntriesByType('resource').concat(performance.getEntriesByType('navigation'));
+    var external = entries.map(function (e) { return e.name; }).filter(function (u) { return !/^(file:|blob:|data:)/.test(u) && u.indexOf(location.origin) !== 0; });
+    add('net', '外部通信の有無', external.length ? 'ng' : 'ok', external.length ? '外部リソース: ' + external.join(', ') : 'このページが読み込んだリソースはすべてローカル（' + entries.length + '件）');
+  }
+
+  function renderSummary() {
+    var counts = { ok: 0, warn: 0, ng: 0, info: 0 };
+    results.forEach(function (r) { counts[r.status]++; });
+    var s = document.getElementById('summary');
+    s.innerHTML = '';
+    [['ok', 'OK'], ['warn', '注意'], ['ng', 'NG'], ['info', '情報']].forEach(function (p) {
+      var d = document.createElement('div'); d.className = 'pill ' + p[0];
+      var b = document.createElement('b'); b.textContent = counts[p[0]]; d.appendChild(b); d.appendChild(document.createTextNode(p[1]));
+      s.appendChild(d);
+    });
+  }
+
+  document.getElementById('btn-download').addEventListener('click', function () {
+    var data = { app: 'QuickTask', format: 'quicktask-envcheck', exportedAt: new Date().toISOString(), sample: [{ title: 'テストタスク' }] };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'quicktask-envcheck.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    log('ダウンロードを開始しました: quicktask-envcheck.json（保存先に作成されたか確認してください）');
+  });
+  document.getElementById('file-input').addEventListener('change', async function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    try { var text = await file.text(); var obj = JSON.parse(text); log('読込成功: ' + file.name + '（' + file.size + ' bytes, format=' + (obj && obj.format) + '）'); }
+    catch (e) { log('読込失敗: ' + errText(e)); }
+    ev.target.value = '';
+  });
+  document.getElementById('btn-persist').addEventListener('click', async function () {
+    if (!navigator.storage || !navigator.storage.persist) { log('navigator.storage.persist が利用できません'); return; }
+    try { var granted = await navigator.storage.persist(); log('永続化リクエスト結果: ' + (granted ? '許可（永続化済み）' : '不許可（ベストエフォートのまま）')); }
+    catch (e) { log('永続化リクエスト失敗: ' + errText(e)); }
+  });
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    var req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = function () { log('テスト用DBを削除しました。再読み込みすると起動回数は1から始まります。'); };
+    req.onerror = function () { log('削除失敗: ' + errText(req.error)); };
+    req.onblocked = function () { log('他のタブで開かれているため削除できません'); };
+  });
+
+  (async function run() {
+    await checkEnvironment();
+    await checkIndexedDb();
+    await checkStorageManager();
+    checkMisc();
+    await checkClassicScript();
+    await checkModuleScript();
+    await checkFetchLocal();
+    checkNetwork();
+    renderSummary();
+    window.__envCheckResults = results;
+    window.__envCheckDone = true;
+  })();
+})();
+</script>
+</body>
+</html>

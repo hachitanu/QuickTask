@@ -1,0 +1,303 @@
+/* ④ カレンダー */
+.calendar-header {
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.calendar-title {
+  min-width: 132px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-nav .btn {
+  margin-left: 8px;
+}
+
+.calendar-view-toggle {
+  width: 120px;
+  margin-left: auto;
+}
+
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 20px;
+}
+
+.calendar-grid {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.calendar-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-row + .calendar-row {
+  border-top: 1px solid var(--border);
+}
+
+.calendar-weekday {
+  padding: 8px 10px;
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-weekday.is-weekend {
+  background: #fafaf8;
+}
+
+.calendar-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 6px 6px 8px;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+  outline: none;
+  transition: background var(--duration-fast);
+}
+
+.calendar-cell:first-child,
+.calendar-weekday:first-child {
+  border-left: 0;
+}
+
+.calendar-weekday + .calendar-weekday {
+  border-left: 1px solid var(--border);
+}
+
+.calendar-cell.is-weekend {
+  background: #fafaf8;
+}
+
+.calendar-cell:hover {
+  background: var(--row-hover);
+}
+
+.calendar-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.calendar-cell:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 5px rgb(70 85 212 / 0.25);
+}
+
+.calendar-cell.is-drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+  background: var(--accent-weak);
+}
+
+.calendar-daynum {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-cell.is-outside .calendar-daynum {
+  color: var(--text-subtle);
+}
+
+.calendar-cell.is-outside .calendar-chips {
+  opacity: 0.6;
+}
+
+.calendar-cell.is-today .calendar-daynum {
+  background: var(--accent);
+  color: #fff;
+}
+
+.calendar-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-chip {
+  cursor: grab;
+}
+
+.calendar-chip.is-dragging {
+  opacity: 0.4;
+}
+
+.calendar-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface-sunken);
+  font-size: 12px;
+  text-align: left;
+}
+
+.calendar-chip-main:hover {
+  background: var(--accent-weak);
+}
+
+.calendar-chip.is-overdue .calendar-chip-main {
+  background: var(--danger-weak);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.calendar-chip.is-done .calendar-chip-main {
+  background: transparent;
+  color: var(--text-subtle);
+}
+
+.calendar-chip.is-done .chip-mark {
+  color: var(--success);
+}
+
+.calendar-chip-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 12px;
+  color: var(--text-subtle);
+}
+
+.calendar-chip.is-overdue .chip-mark {
+  color: var(--danger-text);
+}
+
+.priority-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.priority-high .priority-dot {
+  background: var(--danger);
+}
+
+.priority-low .priority-dot {
+  background: var(--neutral);
+}
+
+.calendar-more {
+  align-self: flex-start;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.calendar-more:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* 週表示: 1 日 1 列の縦長。件数制限なし・タスク名は折り返す */
+.calendar-grid.is-week .calendar-cell {
+  min-height: 460px;
+}
+
+.calendar-grid.is-week .calendar-chip-main {
+  align-items: flex-start;
+  height: auto;
+  min-height: 26px;
+  padding: 4px 6px 4px 4px;
+}
+
+.calendar-grid.is-week .chip-mark {
+  height: 18px;
+}
+
+.calendar-grid.is-week .calendar-chip-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* サイドパネル */
+.calendar-side {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+
+.calendar-side .inline-add {
+  margin: 4px 0 6px;
+}
+
+.calendar-side .panel-footnote {
+  padding-left: 4px;
+}
+
+.calendar-drag-hint {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 1279px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-side {
+    position: static;
+    max-height: none;
+  }
+  .calendar-cell {
+    min-height: 92px;
+  }
+}

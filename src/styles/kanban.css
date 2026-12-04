@@ -1,0 +1,225 @@
+/* ② カンバン */
+.kanban {
+  display: grid;
+  /* 1024px 以上は 4 列を画面内に収める（1024px で 1 列 約 215px） */
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  align-items: start;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.kanban-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 180px;
+  padding: 10px 10px 12px;
+  border: 1.5px dashed transparent;
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+
+.kanban-column.is-drop-target {
+  border-color: var(--accent);
+  background: var(--accent-weak);
+}
+
+.kanban-column-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 10px;
+}
+
+.kanban-column-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kanban-column .panel-count {
+  background: var(--surface);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-todo);
+}
+
+.status-inbox .status-dot { background: var(--status-inbox); }
+.status-doing .status-dot { background: var(--status-doing); }
+.status-done .status-dot { background: var(--success); }
+
+.kanban-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kanban-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  cursor: grab;
+  transition: box-shadow var(--duration-fast), border-color var(--duration-fast), opacity var(--duration-fast);
+  animation: row-in var(--duration) var(--ease-out);
+}
+
+.kanban-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.kanban-card:active {
+  cursor: grabbing;
+}
+
+/* 期限超過: 左端の赤い線 */
+.kanban-card.is-overdue::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -1px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--danger);
+}
+
+.kanban-card.is-dragging {
+  border-style: dashed;
+  opacity: 0.4;
+}
+
+.kanban-card.is-flash {
+  animation: card-flash 700ms var(--ease-out);
+}
+
+@keyframes card-flash {
+  0% { box-shadow: 0 0 0 2px var(--accent); }
+  100% { box-shadow: 0 0 0 2px rgb(70 85 212 / 0); }
+}
+
+.kanban-card .checkbox {
+  margin-top: 1px;
+}
+
+.kanban-card-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 4px 7px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+}
+
+.kanban-card-main:focus-visible {
+  outline-offset: 0;
+}
+
+.kanban-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.kanban-card.is-done .kanban-card-title {
+  color: var(--text-subtle);
+}
+
+.kanban-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.kanban-card-meta .chip.tone-neutral {
+  padding: 0;
+}
+
+/* 列が狭いときは長いバッジ（期限超過など）をカードの中で折り返す */
+.kanban-card-meta .chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  padding-block: 2px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* 操作ボタンは幅を取らずカードの右上に重ねる（タスク名を広く使うため） */
+.kanban-card .menu-trigger {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 30px;
+  height: 30px;
+  background: var(--surface);
+  box-shadow: -6px 0 6px var(--surface);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+
+.kanban-card .menu-trigger:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--surface);
+}
+
+.kanban-card:hover .menu-trigger,
+.kanban-card:focus-within .menu-trigger,
+.kanban-card .menu-trigger[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* ドロップ先の列: 「ここに移動」を重ねて表示（ポインター操作は下の列が受け取る） */
+.kanban-column.is-drop-target::after {
+  content: "ここに移動";
+  position: absolute;
+  inset: 46px 10px 10px;
+  display: grid;
+  place-items: center;
+  max-height: 160px;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius-md);
+  background: rgb(236 238 252 / 0.88);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.kanban-empty {
+  padding: 20px 10px;
+  color: var(--text-subtle);
+  font-size: 13px;
+  text-align: center;
+}
+
+.kanban-older {
+  align-self: flex-start;
+}
+
+/* 1023px 以下は列幅を固定して横スクロール */
+@media (max-width: 1023px) {
+  .kanban {
+    grid-template-columns: repeat(4, 272px);
+  }
+}
