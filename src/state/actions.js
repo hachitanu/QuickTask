@@ -11,7 +11,7 @@ import { openDatabase, StorageError } from '../data/db.js';
 import { createTaskRepository, TaskNotFoundError } from '../data/taskRepository.js';
 import { createMetaRepository } from '../data/metaRepository.js';
 import { createSync } from '../data/sync.js';
-import { downloadTextFile } from '../data/files.js';
+import { FileSaveError, saveTextFile } from '../data/files.js';
 import { applyPatch, createTask, TaskValidationError, validateTask } from '../domain/task.js';
 import { backupFileName, createBackup, sameTask, serializeBackup } from '../domain/backup.js';
 import { todayKey } from '../domain/dates.js';
@@ -406,41 +406,57 @@ async function reloadMeta() {
 
 /**
  * 全タスクを JSON ファイルにエクスポートし、最終バックアップ日時を記録する（FR-BK-01, FR-BK-10）。
+ * 保存先を選ぶ画面で保存し、書き込みを確認できたときだけ「保存した」とみなす（決定 Q9）。
+ * 画面が使えない環境ではダウンロードで保存する（保存されたかは分からない）。
  * 画面の状態ではなく DB から読み直して書き出す（他のタブの変更も含めるため）。
  * 不正な形式で表示していないデータは含めない（含めるとそのファイルを取り込めなくなるため）。
  * @param {{suffix?: string, quiet?: boolean}} [options] suffix: ファイル名の末尾 / quiet: 成功の通知を出さない
- * @returns {Promise<{fileName: string, count: number, skipped: number}|null>} 失敗時は null（通知済み）
+ * @returns {Promise<{status: 'saved'|'downloaded', fileName: string, count: number, skipped: number, fallbackReason?: string} | {status: 'cancelled'} | null>}
+ *   失敗時は null（通知済み）。キャンセルされた場合は何も記録しない
  */
 export async function exportBackup({ suffix = '', quiet = false } = {}) {
   if (!repo) {
     showToast({ kind: 'error', message: 'エクスポートに失敗しました', detail: 'データベースに接続していません。' });
     return null;
   }
-  let result;
-  try {
+  let built = null;
+  const buildText = async () => {
     const stored = await repo.getAll();
     const tasks = stored.filter(isValid);
-    const now = new Date();
-    const backup = createBackup(tasks, { appVersion: __APP_VERSION__, now: now.toISOString() });
-    const fileName = backupFileName(now, suffix);
-    downloadTextFile(serializeBackup(backup), fileName);
-    result = { fileName, count: tasks.length, skipped: stored.length - tasks.length, exportedAt: backup.exportedAt };
+    const backup = createBackup(tasks, { appVersion: __APP_VERSION__, now: nowIso() });
+    built = { count: tasks.length, skipped: stored.length - tasks.length, exportedAt: backup.exportedAt };
+    return serializeBackup(backup);
+  };
+
+  let saved;
+  try {
+    saved = await saveTextFile(buildText, backupFileName(new Date(), suffix));
   } catch (error) {
-    showToast({ kind: 'error', message: 'エクスポートに失敗しました', detail: error?.technical || error?.message || undefined });
+    showToast({
+      kind: 'error',
+      message: 'エクスポートに失敗しました',
+      detail: `${error instanceof FileSaveError ? `${error.message}。` : ''}最終バックアップは更新していません。${error?.technical ? `（${error.technical}）` : ''}`,
+    });
     return null;
   }
+  if (saved.status === 'cancelled') return saved;
+  const result = { ...saved, ...built };
 
-  // 最終バックアップ日時の記録（失敗してもファイルの書き出し自体は済んでいる）
+  // 最終バックアップ日時の記録（失敗してもファイルの保存自体は済んでいる）
   try {
     await metaRepo.set('lastExportAt', result.exportedAt);
     setState({ backup: { lastExportAt: result.exportedAt } });
     sync.post({ type: 'meta' });
   } catch {
-    showToast({ kind: 'error', message: '最終バックアップ日時を記録できませんでした', detail: 'ファイルの書き出しは完了しています。' });
+    showToast({ kind: 'error', message: '最終バックアップ日時を記録できませんでした', detail: 'ファイルの保存は完了しています。' });
   }
   if (!quiet) {
+    const where =
+      result.status === 'saved'
+        ? `${result.fileName} に保存しました。`
+        : `${result.fileName} をダウンロードしました（${result.fallbackReason === 'blocked' ? '保存先を選ぶ画面が使えないため' : 'この環境では保存先を選べないため'}）。保存されたかは Edge のダウンロード一覧で確認してください。`;
     const skippedNote = result.skipped > 0 ? ` 不正な形式のため表示していない ${result.skipped}件は含めていません。` : '';
-    showToast({ kind: 'success', message: `エクスポートしました（${result.count}件）`, detail: `${result.fileName}${skippedNote}` });
+    showToast({ kind: 'success', message: `エクスポートしました（${result.count}件）`, detail: `${where}${skippedNote}` });
   }
   return result;
 }
@@ -458,10 +474,32 @@ export async function importBackup({ mode, tasks, backupFirst = false }) {
   }
   let before = null;
   if (mode === 'replace' && backupFirst) {
+    // 上書き前のバックアップ。保存を確認できてから置き換える（決定 Q9）
     before = await exportBackup({ suffix: '-before-import', quiet: true });
     if (!before) {
-      showToast({ kind: 'error', message: '上書き前のエクスポートに失敗したため、取り込みを中止しました', detail: 'データは変更していません。' });
+      showToast({ kind: 'error', message: '上書き前のバックアップに失敗したため、取り込みを中止しました', detail: 'データは変更していません。' });
       return null;
+    }
+    if (before.status === 'cancelled') {
+      showToast({
+        kind: 'info',
+        message: '上書き前のバックアップを保存しなかったため、取り込みを中止しました',
+        detail: 'データは変更していません。保存せずに上書きする場合は「実行前に現在のデータを保存する」のチェックを外してください。',
+      });
+      return null;
+    }
+    if (before.status === 'downloaded') {
+      // ダウンロードでは保存されたかが分からないため、利用者に確かめてもらう
+      const confirmed = await requestConfirm({
+        title: '上書き前のバックアップを確認してください',
+        message: `現在のデータを ${before.fileName} としてダウンロードしました。Edge のダウンロード一覧で保存が完了したことを確認してから「上書きする」を押してください。確認できない場合は「キャンセル」を押してください（データは変更しません）。`,
+        confirmLabel: '上書きする',
+        danger: true,
+      });
+      if (!confirmed) {
+        showToast({ kind: 'info', message: '取り込みを中止しました', detail: 'データは変更していません。' });
+        return null;
+      }
     }
   }
 
@@ -492,7 +530,11 @@ export async function importBackup({ mode, tasks, backupFirst = false }) {
     showToast({
       kind: 'success',
       message: `${result.total}件のタスクに置き換えました`,
-      detail: before ? `上書き前のデータは ${before.fileName} に保存しました。` : undefined,
+      detail: before
+        ? before.status === 'saved'
+          ? `上書き前のデータは ${before.fileName} に保存しました（保存を確認済み）。`
+          : `上書き前のデータは ${before.fileName} としてダウンロードしました。`
+        : undefined,
     });
   } else if (result.added + result.updated === 0) {
     showToast({ kind: 'info', message: '取り込む変更はありませんでした', detail: `${result.unchanged}件はすべて変更なしです。` });

@@ -254,7 +254,11 @@ function CardMeta({ task, today, done }) {
     <span class="kanban-card-meta">
       <PriorityMark priority={task.priority} />
       <DateBadges task={task} today={today} />
-      {task.category && <span class="chip chip-category">{task.category}</span>}
+      {task.category && (
+        <span class="chip chip-category" title={task.category}>
+          {task.category}
+        </span>
+      )}
     </span>
   );
 }

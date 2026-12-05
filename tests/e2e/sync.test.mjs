@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_URL, assertClean, makeTask, openApp, quickAdd, readStoredTasks, seedTasks, waitReady } from './helpers.mjs';
+import { APP_URL, assertClean, installSavePicker, makeTask, openApp, quickAdd, readStoredTasks, seedTasks, waitReady } from './helpers.mjs';
 
 const NOW = new Date('2026-12-05T10:00:00+09:00');
 
@@ -147,7 +147,7 @@ test('同期: 開いていたタスクが別のタブで削除されたら、詳
 });
 
 test('同期: インポート・エクスポートの結果（タスク・最終バックアップ日時）も反映される', async (t) => {
-  const app = await openApp({ time: NOW });
+  const app = await openApp({ time: NOW, beforeLoad: installSavePicker });
   t.after(() => app.close());
   const a = app.page;
   await seedTasks(a, [makeTask({ id: 'i-1', title: '元からあるタスク', scheduledDate: '2026-12-05' })]);
@@ -156,7 +156,7 @@ test('同期: インポート・エクスポートの結果（タスク・最終
 
   await a.click('.sidebar-data');
   await a.waitForSelector('dialog.dialog-data[open]');
-  await Promise.all([a.waitForEvent('download'), a.click('.data-row .btn-primary')]);
+  await a.click('.data-row .btn-primary');
   await b.waitForSelector('[data-testid="sidebar-backup"]:has-text("最終バックアップ 今日")', SYNC_TIMEOUT);
 
   const file = {

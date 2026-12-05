@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { assertClean, installWriteFailure, makeTask, openApp, readStoredTasks, screenshot, seedTasks, waitReady } from './helpers.mjs';
+import {
+  assertClean, installSavePicker, installWriteFailure, makeTask, openApp, pickerFiles, readStoredTasks, removeSavePicker, screenshot, seedTasks, waitReady,
+} from './helpers.mjs';
 
 // 2026-12-05（土）10:00 JST を「今日」とする
 const NOW = new Date('2026-12-05T10:00:00+09:00');
@@ -31,14 +33,19 @@ async function chooseFile(page, file) {
   await page.waitForSelector('.import-modes, .problem-list');
 }
 
-/** ダウンロードを待ち、ファイル名と内容（JSON）を返す */
+/** 保存先を選ぶ画面（テスト用の代わり）を入れて開く。ヘッドレスでは本物の画面を出せないため */
+const openWithPicker = (options = {}) => openApp({ time: NOW, beforeLoad: installSavePicker, ...options });
+const setPickerMode = (page, mode) => page.evaluate((m) => { window.__picker.mode = m; }, mode);
+const exportButton = '.data-row .btn-primary';
+
+/** ダウンロードを待ち、ファイル名と内容（JSON）を返す（保存先を選ぶ画面が使えない環境） */
 async function captureDownload(page, action) {
   const [download] = await Promise.all([page.waitForEvent('download'), action()]);
   return { name: download.suggestedFilename(), data: JSON.parse(readFileSync(await download.path(), 'utf8')) };
 }
 
-test('エクスポート: 全タスクを JSON に書き出し、最終バックアップ日時を記録・表示する（再読み込み後も保持）', async (t) => {
-  const app = await openApp({ time: NOW });
+test('エクスポート: 保存先を選ぶ画面で保存し、書き込みを確認してから最終バックアップ日時を記録・表示する（再読み込み後も保持）', async (t) => {
+  const app = await openWithPicker();
   t.after(() => app.close());
   const { page } = app;
   await seedTasks(page, TASKS());
@@ -50,16 +57,21 @@ test('エクスポート: 全タスクを JSON に書き出し、最終バック
   await openDataManager(page);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), 'エクスポート', '既定のフォーカスはエクスポート');
   assert.match(await page.textContent('[data-testid="last-backup"]'), /最終バックアップ: まだありません/);
+  assert.match(await page.textContent('.data-section'), /保存先を選ぶ画面が開きます/);
   assert.match(await page.textContent('.data-facts'), /タスク3件/);
   await screenshot(page, '40-data-manager');
 
-  const { name, data } = await captureDownload(page, () => page.click('.data-row .btn-primary'));
-  assert.equal(name, 'quicktask-backup-20261205-1000.json');
-  assert.equal(data.format, 'quicktask-backup');
-  assert.equal(data.schemaVersion, 1);
-  assert.equal(data.taskCount, 3);
-  assert.deepEqual(byId(data.tasks), byId(await readStoredTasks(page)), '保存されている内容と同じ');
+  await page.click(exportButton);
   await page.waitForSelector('dialog.dialog-data .toast:has-text("エクスポートしました（3件）")');
+  assert.match(await page.textContent('dialog.dialog-data .toast'), /quicktask-backup-20261205-1000\.json に保存しました/);
+  const [call] = await page.evaluate(() => window.__picker.calls);
+  assert.equal(call.suggestedName, 'quicktask-backup-20261205-1000.json');
+  assert.deepEqual(call.types[0].accept, { 'application/json': ['.json'] });
+  const [file] = await pickerFiles(page);
+  assert.equal(file.data.format, 'quicktask-backup');
+  assert.equal(file.data.schemaVersion, 1);
+  assert.equal(file.data.taskCount, 3);
+  assert.deepEqual(byId(file.data.tasks), byId(await readStoredTasks(page)), '保存されている内容と同じ');
   assert.match(await page.textContent('[data-testid="last-backup"]'), /2026\/12\/05 10:00（今日）/);
   assert.match(await page.textContent('[data-testid="sidebar-backup"]'), /最終バックアップ 今日/);
   assert.equal(await page.locator('.sidebar-data.is-stale').count(), 0);
@@ -78,8 +90,59 @@ test('エクスポート: 全タスクを JSON に書き出し、最終バック
   await assertClean(t, app, assert);
 });
 
+test('エクスポート: キャンセル・書き込み失敗・読み戻しの不一致では最終バックアップを更新しない', async (t) => {
+  const app = await openWithPicker();
+  t.after(() => app.close());
+  const { page } = app;
+  await seedTasks(page, TASKS());
+  await openDataManager(page);
+
+  // 保存先を選ぶ画面を閉じた → 何もしない（エラーにもしない）
+  await setPickerMode(page, 'cancel');
+  await page.click(exportButton);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.toast').count(), 0);
+  assert.match(await page.textContent('[data-testid="last-backup"]'), /まだありません/);
+  assert.equal(await page.isEnabled(exportButton), true);
+
+  for (const [mode, message] of [['write-fail', /保存先の空き容量が足りません/], ['mismatch', /保存したファイルの内容が一致しませんでした/]]) {
+    await setPickerMode(page, mode);
+    await page.click(exportButton);
+    const toast = page.locator('dialog.dialog-data .toast-error', { hasText: message });
+    await toast.waitFor();
+    assert.match(await toast.textContent(), /エクスポートに失敗しました[\s\S]*最終バックアップは更新していません/);
+    await toast.locator('.toast-close').click();
+    assert.match(await page.textContent('[data-testid="last-backup"]'), /まだありません/, `${mode}: 記録しない`);
+  }
+  assert.equal(await page.evaluate(() => window.__picker.files.length), 1, '読み戻しの不一致の分だけ（書き込めても確認できなければ記録しない）');
+  await assertClean(t, app, assert);
+});
+
+test('エクスポート: 保存先を選ぶ画面が使えない環境（http:// 等・ポリシーで禁止）ではダウンロードで保存し、その旨を伝える', async (t) => {
+  for (const variant of ['unsupported', 'blocked']) {
+    const app = await openApp({ time: NOW, beforeLoad: variant === 'unsupported' ? removeSavePicker : installSavePicker });
+    try {
+      const { page } = app;
+      await seedTasks(page, TASKS());
+      if (variant === 'blocked') await setPickerMode(page, 'blocked');
+      await openDataManager(page);
+      if (variant === 'unsupported') assert.match(await page.textContent('.data-section'), /この環境では保存先を選べないため、Edge のダウンロード フォルダに保存します/);
+      const { name, data } = await captureDownload(page, () => page.click(exportButton));
+      assert.equal(name, 'quicktask-backup-20261205-1000.json');
+      assert.deepEqual(byId(data.tasks), byId(await readStoredTasks(page)));
+      const toast = await page.textContent('dialog.dialog-data .toast');
+      assert.match(toast, variant === 'blocked' ? /保存先を選ぶ画面が使えないため/ : /この環境では保存先を選べないため/);
+      assert.match(toast, /保存されたかは Edge のダウンロード一覧で確認してください/);
+      assert.match(await page.textContent('[data-testid="last-backup"]'), /（今日）/);
+      await assertClean(t, app, assert);
+    } finally {
+      await app.close();
+    }
+  }
+});
+
 test('エクスポート: 不正な形式で表示していないデータは含めず、そのことを知らせる', async (t) => {
-  const app = await openApp({ time: NOW });
+  const app = await openWithPicker();
   t.after(() => app.close());
   const { page } = app;
   await seedTasks(page, [...TASKS(), { ...makeTask({ id: 'broken' }), status: 'unknown' }]);
@@ -87,10 +150,11 @@ test('エクスポート: 不正な形式で表示していないデータは含
   await page.click('.toast-error .toast-close');
   await openDataManager(page);
   assert.match(await page.textContent('.data-facts'), /表示していないデータが 1件/);
-  const { data } = await captureDownload(page, () => page.click('.data-row .btn-primary'));
+  await page.click(exportButton);
+  await page.waitForSelector('.toast:has-text("表示していない 1件は含めていません")');
+  const [{ data }] = await pickerFiles(page);
   assert.equal(data.taskCount, 3);
   assert.ok(!data.tasks.some((task) => task.id === 'broken'));
-  await page.waitForSelector('.toast:has-text("表示していない 1件は含めていません")');
   assert.deepEqual(app.monitor.externalRequests, []);
   assert.deepEqual(app.monitor.pageErrors, []);
 });
@@ -197,38 +261,58 @@ test('インポート（追加・マージ）: 確認画面の見込みどおり
   await assertClean(t, app, assert);
 });
 
-test('インポート（上書き・置換）: 実行前に現在のデータをエクスポートしてから置き換える。往復で元に戻る', async (t) => {
-  const app = await openApp({ time: NOW });
+test('インポート（上書き・置換）: 上書き前のデータを保存し、書き込みを確認してから置き換える。往復で元に戻る', async (t) => {
+  const app = await openWithPicker();
   t.after(() => app.close());
   const { page } = app;
   await seedTasks(page, TASKS());
   const original = byId(await readStoredTasks(page));
-  const downloads = [];
-  page.on('download', (d) => downloads.push(d.suggestedFilename()));
 
   // 現在の状態をエクスポートしておく（往復の確認用）
   await openDataManager(page);
-  const exported = await captureDownload(page, () => page.click('.data-row .btn-primary'));
+  await page.click(exportButton);
+  await page.waitForSelector('dialog.dialog-data .toast:has-text("エクスポートしました")');
+  const [exported] = await pickerFiles(page);
 
   const replacement = [makeTask({ id: 'r-1', title: '置き換え後のタスク', status: 'inbox' })];
   await chooseFile(page, jsonFile('replacement.json', backupOf(replacement)));
   await page.click('.import-mode:has-text("上書き")');
   assert.equal(await page.textContent('.data-footer .btn-danger'), '上書きして取り込む', '上書きは赤いボタン');
-  assert.equal(await page.isChecked('.import-backup-first input'), true, '事前エクスポートは既定で ON');
+  assert.equal(await page.isChecked('.import-backup-first input'), true, '上書き前の保存は既定で ON');
+  assert.match(await page.textContent('.import-backup-first'), /保存できたことを確認してから置き換えます/);
   await screenshot(page, '43-import-replace');
 
-  const before = await captureDownload(page, () => page.click('.data-footer .btn-danger'));
+  // 1) 保存先を選ぶ画面を閉じた → 取り込まない
+  await setPickerMode(page, 'cancel');
+  await page.click('.data-footer .btn-danger');
+  await page.waitForSelector('dialog.dialog-data .toast:has-text("上書き前のバックアップを保存しなかったため、取り込みを中止しました")');
+  assert.deepEqual(byId(await readStoredTasks(page)), original);
+  assert.equal(await page.locator('.import-modes').count(), 1, '確認画面のまま');
+
+  // 2) 保存に失敗 → 取り込まない
+  await setPickerMode(page, 'write-fail');
+  await page.click('.data-footer .btn-danger');
+  await page.waitForSelector('dialog.dialog-data .toast-error:has-text("上書き前のバックアップに失敗したため、取り込みを中止しました")');
+  assert.deepEqual(byId(await readStoredTasks(page)), original);
+
+  // 3) 保存できた → その後で置き換える（書き込みの完了を待っている間は置き換えない）
+  await page.evaluate(() => { window.__picker.mode = 'save'; window.__picker.closeDelay = 800; });
+  await page.click('.data-footer .btn-danger');
+  await page.waitForTimeout(400);
+  assert.deepEqual(byId(await readStoredTasks(page)), original, '保存が終わるまでは置き換えない');
+  await page.waitForSelector('dialog.dialog-data', { state: 'hidden' });
+  const files = await pickerFiles(page);
+  const before = files.at(-1);
   assert.equal(before.name, 'quicktask-backup-20261205-1000-before-import.json');
   assert.deepEqual(byId(before.data.tasks), original, '上書き前のデータが保存される');
-  await page.waitForSelector('dialog.dialog-data', { state: 'hidden' });
   await page.waitForSelector('.toast:has-text("1件のタスクに置き換えました")');
-  assert.match(await page.textContent('.toast:has-text("置き換えました")'), /上書き前のデータは quicktask-backup-20261205-1000-before-import\.json に保存しました/);
+  assert.match(await page.textContent('.toast:has-text("置き換えました")'), /上書き前のデータは quicktask-backup-20261205-1000-before-import\.json に保存しました（保存を確認済み）/);
   assert.deepEqual(await readStoredTasks(page), replacement);
   assert.equal(await page.locator('.panel-inbox .task-row').count(), 1);
   assert.equal(await page.locator('.panel-today .task-row').count(), 0);
 
-  // 事前エクスポートを OFF にすると、ダウンロードせずに置き換える（最初にエクスポートしたファイルで元に戻す）
-  const count = downloads.length;
+  // 4) 上書き前の保存を OFF にすると、保存せずに置き換える（最初にエクスポートしたファイルで元に戻す）
+  const calls = await page.evaluate(() => window.__picker.calls.length);
   await openDataManager(page);
   await chooseFile(page, jsonFile(exported.name, exported.data));
   await page.click('.import-mode:has-text("上書き")');
@@ -236,9 +320,42 @@ test('インポート（上書き・置換）: 実行前に現在のデータを
   await page.waitForSelector('.import-modes .data-warning-text:has-text("元に戻せなくなります")');
   await page.click('.data-footer .btn-danger');
   await page.waitForSelector('.toast:has-text("3件のタスクに置き換えました")');
-  await page.waitForTimeout(300);
-  assert.equal(downloads.length, count, 'ダウンロードしない');
+  assert.equal(await page.evaluate(() => window.__picker.calls.length), calls, '保存先を選ぶ画面を開かない');
   assert.deepEqual(byId(await readStoredTasks(page)), original, 'エクスポートしたファイルで元どおり');
+  await assertClean(t, app, assert);
+});
+
+test('インポート（上書き・置換）: 保存先を選べない環境では、ダウンロード後に保存の確認を求めてから置き換える', async (t) => {
+  const app = await openApp({ time: NOW, beforeLoad: removeSavePicker });
+  t.after(() => app.close());
+  const { page } = app;
+  await seedTasks(page, TASKS());
+  const original = byId(await readStoredTasks(page));
+  const replacement = [makeTask({ id: 'r-1', title: '置き換え後のタスク', status: 'inbox' })];
+
+  await openDataManager(page);
+  await chooseFile(page, jsonFile('replacement.json', backupOf(replacement)));
+  await page.click('.import-mode:has-text("上書き")');
+  assert.match(await page.textContent('.import-backup-first'), /ダウンロードしたあと、保存されたことを確認してから置き換えます/);
+
+  // ダウンロード → 確認ダイアログ（既定はキャンセル）→ キャンセルなら取り込まない
+  const first = await captureDownload(page, () => page.click('.data-footer .btn-danger'));
+  assert.equal(first.name, 'quicktask-backup-20261205-1000-before-import.json');
+  assert.deepEqual(byId(first.data.tasks), original);
+  await page.waitForSelector('dialog.dialog-confirm[open]:has-text("上書き前のバックアップを確認してください")');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), 'キャンセル');
+  await screenshot(page, '45-import-confirm-download');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('dialog.dialog-data .toast:has-text("取り込みを中止しました")');
+  assert.deepEqual(byId(await readStoredTasks(page)), original, 'キャンセルしたら変わらない');
+
+  // もう一度 → 「上書きする」で置き換える
+  await captureDownload(page, () => page.click('.data-footer .btn-danger'));
+  await page.click('dialog.dialog-confirm .btn-danger');
+  await page.waitForSelector('dialog.dialog-data', { state: 'hidden' });
+  await page.waitForSelector('.toast:has-text("1件のタスクに置き換えました")');
+  assert.match(await page.textContent('.toast:has-text("置き換えました")'), /としてダウンロードしました/);
+  assert.deepEqual(await readStoredTasks(page), replacement);
   await assertClean(t, app, assert);
 });
 

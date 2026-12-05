@@ -465,8 +465,12 @@
   color: var(--success-text);
 }
 
+/* 長いカテゴリ名は 1 行で末尾を「…」にする（全体はマウスを重ねると表示）。
+   inline-flex のままでは「…」が付かず途中で切れるため、ブロックとして並べる */
 .chip-category {
+  display: inline-block;
   max-width: 160px;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   border: 1px solid var(--border);
@@ -569,6 +573,21 @@
 
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+/* モーダル表示中（ダイアログの中の通知）は画面の上端に出す。
+   下端だとダイアログ下部の操作ボタン（取り込む・削除など）を覆い、閉じるまで残るエラー通知の間は押せなくなるため（Phase 4 で発見） */
+dialog .toast-region {
+  inset: 16px 0 auto 0;
+  flex-direction: column-reverse;
+}
+
+dialog .toast {
+  animation-name: toast-in-top;
+}
+
+@keyframes toast-in-top {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
 }
 
 .toast-icon {

@@ -56,6 +56,16 @@ function DetailContent({ task, flushRef, onClose }) {
   const draft = useRef({ title, description, category });
   draft.current = { title, description, category };
   const descriptionTimer = useRef(0);
+  const titleInput = useRef(null);
+
+  // 開いた直後はタスク名の先頭を見せる（入力欄に収まらない長いタスク名は、そのままだと末尾が表示される）
+  useEffect(() => {
+    const el = titleInput.current;
+    if (el && document.activeElement === el) {
+      el.setSelectionRange(0, 0);
+      el.scrollLeft = 0;
+    }
+  }, []);
 
   // 保存された内容が変わったとき（自分の保存・別のタブでの変更）、利用者が入力していない欄は最新の内容に合わせる。
   // 合わせないと、閉じるときに古い内容を「未保存の入力」とみなして書き戻し、別のタブでの変更を消してしまう。
@@ -177,6 +187,7 @@ function DetailContent({ task, flushRef, onClose }) {
         />
         <div class="detail-title-wrap">
           <input
+            ref={titleInput}
             id="detail-title"
             class={cx('detail-title-input', done && 'is-done')}
             type="text"

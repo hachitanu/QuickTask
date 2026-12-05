@@ -166,6 +166,13 @@
   white-space: normal;
 }
 
+.kanban-card-meta .chip-category {
+  height: 22px;
+  padding-block: 0;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
 /* 操作ボタンは幅を取らずカードの右上に重ねる（タスク名を広く使うため） */
 .kanban-card .menu-trigger {
   position: absolute;

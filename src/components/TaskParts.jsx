@@ -103,7 +103,11 @@ export function TaskRow({ task, today, actions, dragSource }) {
         <span class="task-title">{task.title}</span>
         {!done && (
           <span class="task-meta">
-            {task.category && <span class="chip chip-category">{task.category}</span>}
+            {task.category && (
+              <span class="chip chip-category" title={task.category}>
+                {task.category}
+              </span>
+            )}
             <PriorityMark priority={task.priority} />
             <DateBadges task={task} today={today} />
           </span>

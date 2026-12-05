@@ -46,6 +46,7 @@
   </table>
 
   <div class="actions">
+    <button id="btn-save-picker" type="button">保存先を選ぶ画面のテスト</button>
     <button id="btn-download" type="button">ダウンロードテスト（JSON保存）</button>
     <label class="btn" for="file-input">ファイル読込テスト（JSON選択）</label>
     <input id="file-input" type="file" accept="application/json,.json" hidden>
@@ -169,7 +170,10 @@
     add('download', 'エクスポート（Blobダウンロード）', dl ? 'ok' : 'ng', dl ? 'a[download] + Blob URL 利用可（下のボタンで実際に保存を確認）' : '利用不可');
     var fr = typeof FileReader === 'function' && typeof Blob.prototype.text === 'function';
     add('fileread', 'インポート（ファイル読込）', fr ? 'ok' : 'ng', fr ? 'input[type=file] + File.text() 利用可' : '利用不可');
-    add('fsa', 'File System Access API', 'showSaveFilePicker' in window ? 'info' : 'info', 'showSaveFilePicker=' + ('showSaveFilePicker' in window) + '（将来の自動バックアップ候補。必須ではない）');
+    var fsa = typeof window.showSaveFilePicker === 'function';
+    add('fsa', 'エクスポート（保存先を選ぶ画面）', fsa ? 'ok' : 'warn', fsa
+      ? 'showSaveFilePicker 利用可（下の「保存先を選ぶ画面のテスト」で、ポリシーで禁止されていないか確認）'
+      : '利用不可（http:// で開いている等）。QuickTask はダウンロードで保存し、保存の確認を利用者に求めます');
     add('ws', 'writingsuggestions 属性', 'info', 'writingSuggestions in HTMLElement=' + ('writingSuggestions' in HTMLElement.prototype) + '（ブラウザの文章予測機能を入力欄で無効化できるか）');
     add('sw', 'Service Worker', 'info', 'navigator.serviceWorker=' + (!!navigator.serviceWorker) + '（file:// では不要／サーバー配置時のみ検討）');
     try {
@@ -225,6 +229,31 @@
     });
   }
 
+  // QuickTask のエクスポートと同じ手順（保存先を選ぶ → 書き込む → 読み戻して確認）を試す
+  document.getElementById('btn-save-picker').addEventListener('click', async function () {
+    if (typeof window.showSaveFilePicker !== 'function') { log('保存先を選ぶ画面: 利用できません（QuickTask はダウンロードで保存します）'); return; }
+    var handle;
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: 'quicktask-envcheck.json', id: 'quicktask-envcheck', startIn: 'documents',
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+    } catch (e) {
+      if (e && e.name === 'AbortError') { log('保存先を選ぶ画面: キャンセルされました（画面は表示できています）'); return; }
+      log('保存先を選ぶ画面: 使えません（' + errText(e) + '）。ポリシーで禁止されている可能性があります。QuickTask はダウンロードで保存します');
+      return;
+    }
+    var text = JSON.stringify({ app: 'QuickTask', format: 'quicktask-envcheck', savedAt: new Date().toISOString() }, null, 2);
+    try {
+      var w = await handle.createWritable();
+      await w.write(text);
+      await w.close();
+      var back = await (await handle.getFile()).text();
+      log(back === text
+        ? '保存先を選ぶ画面: OK（' + handle.name + ' に保存し、読み戻して内容を確認しました。テスト用のファイルは削除してかまいません）'
+        : '保存先を選ぶ画面: 保存できましたが、読み戻した内容が一致しません（' + handle.name + '）');
+    } catch (e) {
+      log('保存先を選ぶ画面: 書き込みに失敗しました（' + errText(e) + '）。保存先の権限・空き容量を確認してください');
+    }
+  });
   document.getElementById('btn-download').addEventListener('click', function () {
     var data = { app: 'QuickTask', format: 'quicktask-envcheck', exportedAt: new Date().toISOString(), sample: [{ title: 'テストタスク' }] };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

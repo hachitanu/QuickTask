@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
 import { closeDataManager, exportBackup, importBackup } from '../../state/actions.js';
-import { readTextFile } from '../../data/files.js';
+import { canPickSaveFile, readTextFile } from '../../data/files.js';
 import { backupStatus, countByStatus, describeProblem, MAX_IMPORT_BYTES, parseBackup, planMerge } from '../../domain/backup.js';
 import { STATUSES, STATUS_LABELS } from '../../domain/task.js';
 import { formatDateTime } from '../../domain/dates.js';
@@ -116,7 +116,11 @@ function Home({ chooseFile, chooseButton }) {
       <div class="data-body">
         <section class="data-section" aria-labelledby="data-export-title">
           <h3 id="data-export-title">バックアップ（エクスポート）</h3>
-          <p class="data-text">全タスクを JSON ファイルに書き出します。保存先は Edge のダウンロード フォルダです（Edge の設定によっては保存場所を尋ねられます）。</p>
+          <p class="data-text">
+            {canPickSaveFile()
+              ? '全タスクを JSON ファイルに保存します。保存先を選ぶ画面が開きます（前回の保存先を覚えています）。保存できたことを確認してから最終バックアップを更新します。'
+              : '全タスクを JSON ファイルに書き出します。この環境では保存先を選べないため、Edge のダウンロード フォルダに保存します。'}
+          </p>
           <div class="data-row">
             <button type="button" class="btn btn-primary" autofocus onClick={onExport} disabled={exporting}>
               <Icon name="download" size={16} />
@@ -178,7 +182,10 @@ function StorageStatus() {
     };
   }, [count]);
 
-  const place = location.protocol === 'file:' ? 'このPCの Edge（ローカルファイルとして開いた QuickTask 用の領域）' : `このPCの Edge（${location.host} 用の領域）`;
+  // file:// で開いたページは、ほかのローカル HTML と保存領域を共有する（データベースは別。TECHNICAL_DESIGN §4.2）。
+  // 使用量はその領域全体の値なので、QuickTask 以外の分を含むことがある
+  const local = location.protocol === 'file:';
+  const place = local ? 'このPCの Edge（ローカルファイルとして開いたページ用の領域）' : `このPCの Edge（${location.host} 用の領域）`;
   const protection =
     persisted === true
       ? 'あり（空き容量が少なくなっても自動では削除されません）'
@@ -198,8 +205,11 @@ function StorageStatus() {
           </dd>
         </div>
         <div>
-          <dt>使用量</dt>
-          <dd>{usage ?? '—'}</dd>
+          <dt>使用量（目安）</dt>
+          <dd>
+            {usage ?? '—'}
+            {usage && local && <span class="data-note-text">（ローカルファイルとして開いたほかのページの分を含むことがあります）</span>}
+          </dd>
         </div>
         <div>
           <dt>保存場所</dt>
@@ -336,7 +346,14 @@ function Confirm({ view, headingRef, onBack }) {
           {replace && (
             <label class="import-backup-first">
               <input type="checkbox" checked={backupFirst} onChange={(e) => setBackupFirst(e.currentTarget.checked)} />
-              実行前に現在のデータをエクスポートする（推奨）
+              <span>
+                実行前に現在のデータを保存する（推奨）
+                <span class="import-backup-note">
+                  {canPickSaveFile()
+                    ? '保存先を選ぶ画面が開きます。保存できたことを確認してから置き換えます。'
+                    : 'ダウンロードしたあと、保存されたことを確認してから置き換えます。'}
+                </span>
+              </span>
             </label>
           )}
           {replace && !backupFirst && (
@@ -351,7 +368,7 @@ function Confirm({ view, headingRef, onBack }) {
           キャンセル
         </button>
         <button type="button" class={cx('btn', replace ? 'btn-danger' : 'btn-primary')} onClick={run} disabled={busy}>
-          {busy ? '取り込んでいます…' : replace ? '上書きして取り込む' : '取り込む'}
+          {busy ? (replace && backupFirst ? 'バックアップ・取り込み中…' : '取り込んでいます…') : replace ? '上書きして取り込む' : '取り込む'}
         </button>
       </footer>
     </>

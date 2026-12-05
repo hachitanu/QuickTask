@@ -15,6 +15,46 @@
   animation: dialog-in var(--duration) var(--ease-out);
 }
 
+/* 見出し・本文・操作ボタン（フッター）からなるダイアログは、縦が短い画面でも見出しとフッターを常に表示し、
+   本文だけをスクロールする（1366×768 の PC を 125% 表示にした場合など。Phase 5 で確認） */
+.dialog-detail[open],
+.dialog-data[open],
+.dialog-desktop[open],
+.dialog-shortcuts[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.detail,
+.data-manager,
+.desktop-guide,
+.shortcuts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.detail-header,
+.detail-footer,
+.data-header,
+.data-footer,
+.desktop-guide-header,
+.desktop-guide-footer,
+.shortcuts-header {
+  flex-shrink: 0;
+}
+
+.detail-body,
+.data-body,
+.desktop-guide-body,
+.shortcuts-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
 .dialog::backdrop {
   background: rgb(29 33 37 / 0.34);
 }
@@ -51,11 +91,6 @@
 }
 
 /* ---- タスク詳細 ---- */
-.detail {
-  display: flex;
-  flex-direction: column;
-}
-
 .detail-header {
   display: flex;
   align-items: flex-start;
@@ -648,6 +683,10 @@
   overflow-wrap: anywhere;
 }
 
+.data-note-text {
+  color: var(--text-subtle);
+}
+
 .data-file-name {
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -823,11 +862,22 @@
   cursor: pointer;
 }
 
+.import-backup-first {
+  align-items: flex-start;
+}
+
 .import-backup-first input {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
-  margin: 0;
+  margin: 2px 0 0;
   accent-color: var(--accent);
+}
+
+.import-backup-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .import-modes .data-warning-text {

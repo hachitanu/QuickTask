@@ -187,6 +187,60 @@ export function installWriteFailure(page) {
   });
 }
 
+/**
+ * 保存先を選ぶ画面（showSaveFilePicker）の代わりを入れる。
+ * ヘッドレスの Chromium では本物の画面を出せず、常に「キャンセル」扱いになるため（Phase 4 で確認）。本物の画面は Edge 実機で確認する。
+ * window.__picker.mode: 'save'（既定）| 'cancel'（利用者が閉じた）| 'blocked'（ポリシーで禁止）| 'write-fail'（書き込み失敗）| 'mismatch'（読み戻すと内容が違う）
+ * window.__picker.files: 保存されたファイル [{name, text}] / calls: 呼び出し時の引数 / closeDelay: 書き込み完了までの待ち時間（ms）
+ */
+export function installSavePicker(page) {
+  return page.addInitScript(() => {
+    const picker = (window.__picker = { mode: 'save', files: [], calls: [], closeDelay: 0 });
+    window.showSaveFilePicker = async (options) => {
+      picker.calls.push(JSON.parse(JSON.stringify(options)));
+      if (picker.mode === 'cancel') throw new DOMException('The user aborted a request.', 'AbortError');
+      if (picker.mode === 'blocked') throw new DOMException('テスト用: ポリシーで禁止', 'SecurityError');
+      const name = options.suggestedName;
+      let content = '';
+      return {
+        kind: 'file',
+        name,
+        async createWritable() {
+          let pending = '';
+          return {
+            async write(data) {
+              pending += data;
+            },
+            async close() {
+              if (picker.closeDelay) await new Promise((r) => setTimeout(r, picker.closeDelay));
+              if (picker.mode === 'write-fail') throw new DOMException('テスト用の書き込み失敗', 'QuotaExceededError');
+              content = pending;
+              picker.files.push({ name, text: content });
+            },
+            async abort() {},
+          };
+        },
+        async getFile() {
+          return new File([picker.mode === 'mismatch' ? content.slice(1) : content], name);
+        },
+      };
+    };
+  });
+}
+
+/** 保存先を選ぶ画面が使えない環境（http:// の社内サーバーなど）を再現する */
+export function removeSavePicker(page) {
+  return page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true, writable: true });
+  });
+}
+
+/** 保存先を選ぶ画面で保存されたファイル（内容は JSON として解析） */
+export async function pickerFiles(page) {
+  const files = await page.evaluate(() => window.__picker.files);
+  return files.map((f) => ({ name: f.name, data: JSON.parse(f.text) }));
+}
+
 export async function screenshot(page, name) {
   if (!SCREENSHOT_DIR) return;
   mkdirSync(SCREENSHOT_DIR, { recursive: true });
