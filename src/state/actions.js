@@ -2,16 +2,29 @@
 //
 // 書き込みは「IndexedDB への保存が完了してから画面の状態を更新する」。
 // 失敗した場合は状態を変えずに通知し、保存されたように見える状態を作らない。
+// 保存したら他のタブ・ウィンドウに知らせ、受け取った側は DB から読み直す（data/sync.js）。
+
+/* global __APP_VERSION__ */
 
 import { getState, setState } from './store.js';
 import { openDatabase, StorageError } from '../data/db.js';
 import { createTaskRepository, TaskNotFoundError } from '../data/taskRepository.js';
+import { createMetaRepository } from '../data/metaRepository.js';
+import { createSync } from '../data/sync.js';
+import { downloadTextFile } from '../data/files.js';
 import { applyPatch, createTask, TaskValidationError, validateTask } from '../domain/task.js';
+import { backupFileName, createBackup, sameTask, serializeBackup } from '../domain/backup.js';
 import { todayKey } from '../domain/dates.js';
 import { newId } from '../domain/id.js';
 
 /** @type {ReturnType<typeof createTaskRepository>|null} */
 let repo = null;
+/** @type {ReturnType<typeof createMetaRepository>|null} */
+let metaRepo = null;
+/** @type {ReturnType<typeof createSync>} */
+let sync = { available: false, post() {}, close() {} };
+
+const isValid = (task) => validateTask(task).length === 0;
 
 const nowIso = () => new Date().toISOString();
 
@@ -26,13 +39,20 @@ export async function initApp() {
       onVersionChange: () => setState({ phase: 'error', error: { kind: 'versionchange', technical: '' } }),
     });
     repo = createTaskRepository(db);
-    const stored = await repo.getAll();
-    const tasks = stored.filter((t) => validateTask(t).length === 0);
-    setState({ phase: 'ready', tasks });
+    metaRepo = createMetaRepository(db);
+    const [stored, lastExportAt] = await Promise.all([repo.getAll(), metaRepo.get('lastExportAt').catch(() => null)]);
+    const tasks = stored.filter(isValid);
     const invalid = stored.length - tasks.length;
+    setState((s) => ({
+      phase: 'ready',
+      tasks,
+      storage: { ...s.storage, invalidCount: invalid },
+      backup: { lastExportAt: typeof lastExportAt === 'string' ? lastExportAt : null },
+    }));
     if (invalid > 0) {
       showToast({ kind: 'error', message: `${invalid}件のデータが不正な形式のため表示していません`, detail: 'データは削除していません。' });
     }
+    startSync();
     requestPersistence();
   } catch (error) {
     setState({
@@ -49,7 +69,7 @@ async function requestPersistence() {
     if (!storage?.persisted) return;
     let persisted = await storage.persisted();
     if (!persisted && storage.persist) persisted = await storage.persist();
-    setState({ storage: { persisted } });
+    setState((s) => ({ storage: { ...s.storage, persisted } }));
   } catch {
     // 状態の取得のみ。失敗しても動作に影響しない
   }
@@ -136,8 +156,16 @@ export function resolveConfirm(result) {
 
 export const isModalOpen = () => {
   const s = getState();
-  return !!(s.detailTaskId || s.confirm || s.desktopGuideOpen || s.shortcutsOpen);
+  return !!(s.detailTaskId || s.confirm || s.desktopGuideOpen || s.shortcutsOpen || s.dataManagerOpen);
 };
+
+export function openDataManager() {
+  setState({ dataManagerOpen: true });
+}
+
+export function closeDataManager() {
+  setState({ dataManagerOpen: false });
+}
 
 export function openShortcuts() {
   setState({ shortcutsOpen: true });
@@ -166,7 +194,11 @@ function reportWriteError(error) {
   } else if (error instanceof TaskValidationError) {
     showToast({ kind: 'error', message: '入力内容に問題があるため保存できませんでした', detail: error.errors[0]?.message });
   } else if (error instanceof StorageError && error.kind === 'quota') {
-    showToast({ kind: 'error', message: '保存容量が不足しているため保存できませんでした', detail: '変更は反映されていません。' });
+    showToast({
+      kind: 'error',
+      message: '保存容量が不足しているため保存できませんでした',
+      detail: '変更は反映されていません。不要なタスクを削除して空きを作ってください（削除の前にデータ管理からのエクスポートをおすすめします）。',
+    });
   } else {
     showToast({ kind: 'error', message: '保存に失敗しました。変更は反映されていません', detail: error?.technical || undefined });
   }
@@ -211,7 +243,8 @@ export function addTask(input) {
   return runWrite(async (r) => {
     const task = createTask(input, { id: newId(), now: nowIso() });
     await r.add(task);
-    setState((s) => ({ tasks: [...s.tasks, task] }));
+    setState((s) => ({ tasks: upsert(s.tasks, task) }));
+    sync.post({ type: 'tasks', ids: [task.id] });
     return task;
   });
 }
@@ -225,6 +258,7 @@ export function updateTask(id, patch) {
     const now = nowIso();
     const next = await r.update(id, (current) => applyPatch(current, patch, now));
     setState((s) => ({ tasks: upsert(s.tasks, next) }));
+    sync.post({ type: 'tasks', ids: [id] });
     return next;
   });
 }
@@ -265,7 +299,205 @@ export function deleteTask(task) {
       tasks: s.tasks.filter((t) => t.id !== task.id),
       detailTaskId: s.detailTaskId === task.id ? null : s.detailTaskId,
     }));
+    sync.post({ type: 'tasks', ids: [task.id] });
     showToast({ kind: 'success', message: 'タスクを削除しました', detail: `「${task.title}」` });
     return true;
   });
+}
+
+// ---------------------------------------------------------------------------
+// 複数タブ・ウィンドウの同期（TECHNICAL_DESIGN §5.3）
+// ---------------------------------------------------------------------------
+
+/** 他のタブからの変更を、届いた順に 1 つずつ反映する */
+let syncQueue = Promise.resolve();
+const enqueueSync = (job) => {
+  syncQueue = syncQueue.then(job).catch(() => {
+    // 読み直しに失敗しても、次にタブへ戻ったときの読み直しで揃う
+  });
+  return syncQueue;
+};
+
+function startSync() {
+  sync = createSync((message) => {
+    if (message.type === 'tasks') enqueueSync(() => reloadTasks(message.ids));
+    else if (message.type === 'reset') enqueueSync(reloadAllTasks);
+    else if (message.type === 'meta') enqueueSync(reloadMeta);
+  });
+  // 念のため、タブに戻ったときにも DB と見比べる（通知を受け取れなかった場合の備え。変化がなければ何もしない）
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && getState().phase === 'ready') {
+      enqueueSync(reloadAllTasks);
+      enqueueSync(reloadMeta);
+    }
+  });
+}
+
+/**
+ * 読み直した内容を画面の状態に反映する。内容が同じタスクは元のオブジェクトを使い、再描画を最小限にする。
+ * 開いている詳細のタスクが削除されていたら、詳細を閉じて知らせる。
+ */
+function applyTasks(update) {
+  let closedDetail = false;
+  setState((s) => {
+    const tasks = update(s.tasks);
+    if (tasks === s.tasks) return null;
+    const patch = { tasks };
+    if (s.detailTaskId && !tasks.some((t) => t.id === s.detailTaskId)) {
+      patch.detailTaskId = null;
+      closedDetail = true;
+    }
+    return patch;
+  });
+  if (closedDetail) showToast({ kind: 'info', message: '開いていたタスクは、別のタブ・ウィンドウで削除されました' });
+}
+
+/** 指定したタスクを DB から読み直す（不正な形式・削除済みのものは表示から外す） */
+async function reloadTasks(ids) {
+  if (!repo) return;
+  const records = await repo.getMany(ids);
+  applyTasks((current) => {
+    let tasks = current;
+    ids.forEach((id, i) => {
+      const record = records[i];
+      const existing = tasks.find((t) => t.id === id);
+      if (record && isValid(record)) {
+        if (!existing || !sameTask(existing, record)) tasks = upsert(tasks, record);
+      } else if (existing) {
+        tasks = tasks.filter((t) => t.id !== id);
+      }
+    });
+    return tasks;
+  });
+}
+
+/** すべてのタスクを DB から読み直す（インポート後・タブに戻ったとき） */
+async function reloadAllTasks() {
+  if (!repo) return;
+  const stored = await repo.getAll();
+  const valid = [];
+  let invalid = 0;
+  applyTasks((current) => {
+    const byId = new Map(current.map((t) => [t.id, t]));
+    let changed = false;
+    for (const record of stored) {
+      const existing = byId.get(record.id);
+      if (existing && sameTask(existing, record)) valid.push(existing);
+      else if (isValid(record)) {
+        valid.push(record);
+        changed = true;
+      } else invalid++;
+    }
+    return changed || valid.length !== current.length ? valid : current;
+  });
+  if (invalid !== getState().storage.invalidCount) setState((s) => ({ storage: { ...s.storage, invalidCount: invalid } }));
+}
+
+async function reloadMeta() {
+  if (!metaRepo) return;
+  const lastExportAt = await metaRepo.get('lastExportAt');
+  const value = typeof lastExportAt === 'string' ? lastExportAt : null;
+  if (value !== getState().backup.lastExportAt) setState({ backup: { lastExportAt: value } });
+}
+
+// ---------------------------------------------------------------------------
+// バックアップ（エクスポート・インポート）
+// ---------------------------------------------------------------------------
+
+/**
+ * 全タスクを JSON ファイルにエクスポートし、最終バックアップ日時を記録する（FR-BK-01, FR-BK-10）。
+ * 画面の状態ではなく DB から読み直して書き出す（他のタブの変更も含めるため）。
+ * 不正な形式で表示していないデータは含めない（含めるとそのファイルを取り込めなくなるため）。
+ * @param {{suffix?: string, quiet?: boolean}} [options] suffix: ファイル名の末尾 / quiet: 成功の通知を出さない
+ * @returns {Promise<{fileName: string, count: number, skipped: number}|null>} 失敗時は null（通知済み）
+ */
+export async function exportBackup({ suffix = '', quiet = false } = {}) {
+  if (!repo) {
+    showToast({ kind: 'error', message: 'エクスポートに失敗しました', detail: 'データベースに接続していません。' });
+    return null;
+  }
+  let result;
+  try {
+    const stored = await repo.getAll();
+    const tasks = stored.filter(isValid);
+    const now = new Date();
+    const backup = createBackup(tasks, { appVersion: __APP_VERSION__, now: now.toISOString() });
+    const fileName = backupFileName(now, suffix);
+    downloadTextFile(serializeBackup(backup), fileName);
+    result = { fileName, count: tasks.length, skipped: stored.length - tasks.length, exportedAt: backup.exportedAt };
+  } catch (error) {
+    showToast({ kind: 'error', message: 'エクスポートに失敗しました', detail: error?.technical || error?.message || undefined });
+    return null;
+  }
+
+  // 最終バックアップ日時の記録（失敗してもファイルの書き出し自体は済んでいる）
+  try {
+    await metaRepo.set('lastExportAt', result.exportedAt);
+    setState({ backup: { lastExportAt: result.exportedAt } });
+    sync.post({ type: 'meta' });
+  } catch {
+    showToast({ kind: 'error', message: '最終バックアップ日時を記録できませんでした', detail: 'ファイルの書き出しは完了しています。' });
+  }
+  if (!quiet) {
+    const skippedNote = result.skipped > 0 ? ` 不正な形式のため表示していない ${result.skipped}件は含めていません。` : '';
+    showToast({ kind: 'success', message: `エクスポートしました（${result.count}件）`, detail: `${result.fileName}${skippedNote}` });
+  }
+  return result;
+}
+
+/**
+ * バックアップを取り込む（FR-BK-06〜09）。1 トランザクションで行い、失敗した場合は何も変更しない。
+ * 上書きで backupFirst が true の場合は、先に現在のデータをエクスポートする（失敗したら取り込まない）。
+ * @param {{mode: 'merge'|'replace', tasks: object[], backupFirst?: boolean}} options tasks は parseBackup で検証済みのもの
+ * @returns {Promise<object|null>} 取り込み結果（失敗時は null。通知済み）
+ */
+export async function importBackup({ mode, tasks, backupFirst = false }) {
+  if (!repo) {
+    showToast({ kind: 'error', message: '取り込みに失敗しました', detail: 'データベースに接続していません。' });
+    return null;
+  }
+  let before = null;
+  if (mode === 'replace' && backupFirst) {
+    before = await exportBackup({ suffix: '-before-import', quiet: true });
+    if (!before) {
+      showToast({ kind: 'error', message: '上書き前のエクスポートに失敗したため、取り込みを中止しました', detail: 'データは変更していません。' });
+      return null;
+    }
+  }
+
+  pendingWrites++;
+  let result;
+  try {
+    result = await repo.importTasks(mode, tasks);
+  } catch (error) {
+    const quota = error instanceof StorageError && error.kind === 'quota';
+    showToast({
+      kind: 'error',
+      message: quota ? '保存容量が不足しているため取り込めませんでした' : '取り込みに失敗しました',
+      detail: `データは変更していません。${quota ? '' : error?.technical ?? ''}`.trim(),
+    });
+    return null;
+  } finally {
+    pendingWrites--;
+  }
+
+  sync.post({ type: 'reset' });
+  try {
+    await reloadAllTasks();
+  } catch {
+    showToast({ kind: 'error', message: '取り込みは完了しましたが、表示を更新できませんでした', detail: 'ページを再読み込みしてください。' });
+  }
+
+  if (mode === 'replace') {
+    showToast({
+      kind: 'success',
+      message: `${result.total}件のタスクに置き換えました`,
+      detail: before ? `上書き前のデータは ${before.fileName} に保存しました。` : undefined,
+    });
+  } else if (result.added + result.updated === 0) {
+    showToast({ kind: 'info', message: '取り込む変更はありませんでした', detail: `${result.unchanged}件はすべて変更なしです。` });
+  } else {
+    showToast({ kind: 'success', message: `${result.added + result.updated}件を取り込みました（新規 ${result.added}・更新 ${result.updated}）` });
+  }
+  return { ...result, before };
 }

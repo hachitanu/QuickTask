@@ -13,8 +13,10 @@ import { todayKey } from '../domain/dates.js';
  * @property {object|null} confirm 確認ダイアログ
  * @property {boolean} desktopGuideOpen 「デスクトップアプリとして使う」案内
  * @property {boolean} shortcutsOpen ショートカット一覧
+ * @property {boolean} dataManagerOpen データ管理（エクスポート・インポート）
  * @property {object[]} toasts 通知
- * @property {{persisted: boolean|null}} storage
+ * @property {{persisted: boolean|null, invalidCount: number}} storage persisted: 自動削除からの保護 / invalidCount: 不正な形式のため表示していない件数
+ * @property {{lastExportAt: string|null}} backup 最終バックアップ日時（ISO）
  */
 
 /** @type {AppState} */
@@ -27,8 +29,10 @@ let state = {
   confirm: null,
   desktopGuideOpen: false,
   shortcutsOpen: false,
+  dataManagerOpen: false,
   toasts: [],
-  storage: { persisted: null },
+  storage: { persisted: null, invalidCount: 0 },
+  backup: { lastExportAt: null },
 };
 
 const listeners = new Set();

@@ -175,7 +175,7 @@ export function makeTask(overrides = {}) {
 /** 書き込みを失敗させる（保存失敗時の動作確認用）。mode: 'abort' | 'quota' */
 export function installWriteFailure(page) {
   return page.addInitScript(() => {
-    for (const method of ['add', 'put', 'delete']) {
+    for (const method of ['add', 'put', 'delete', 'clear']) {
       const original = IDBObjectStore.prototype[method];
       IDBObjectStore.prototype[method] = function patched(...args) {
         if (window.__failWrites === 'quota') throw new DOMException('テスト用の容量不足', 'QuotaExceededError');

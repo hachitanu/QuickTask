@@ -3,8 +3,10 @@
 // 方針（TECHNICAL_DESIGN §5.3）
 // - 書き込みはトランザクションの完了を待ってから成功とみなす
 // - 更新は「読む → 変更 → 書く」を1つのトランザクションで行い、他の項目の変更を上書きで失わない
+// - インポートは 1 つのトランザクションで行い、途中で失敗したら何も変更しない（FR-BK-08）
 
-import { classifyWriteError } from './db.js';
+import { classifyWriteError, readTransaction, writeTransaction } from './db.js';
+import { planMerge } from '../domain/backup.js';
 
 export class TaskNotFoundError extends Error {
   constructor(id) {
@@ -15,62 +17,21 @@ export class TaskNotFoundError extends Error {
 }
 
 export function createTaskRepository(db) {
-  /**
-   * 読み書きトランザクションを実行する。work(store) が同期的に例外を投げた場合も中断して reject する。
-   * 書き込みを出したら commit() で即座に確定させる（自動確定を待つ間にページが閉じられて失われるのを防ぐ）。
-   * @param {(store: IDBObjectStore, fail: (error: Error) => void, commit: () => void) => void} work
-   */
-  function write(work) {
-    return new Promise((resolve, reject) => {
-      let tx;
-      try {
-        tx = db.transaction('tasks', 'readwrite');
-      } catch (error) {
-        reject(classifyWriteError(error));
-        return;
-      }
-      let failure = null;
-      const fail = (error) => {
-        failure = error;
-        try {
-          tx.abort();
-        } catch {
-          // 既に終了している場合
-        }
-      };
-      const commit = () => {
-        try {
-          tx.commit?.();
-        } catch {
-          // 既に中断・確定している場合
-        }
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = (event) => event.preventDefault?.(); // onabort でまとめて処理する
-      tx.onabort = () => reject(failure ?? classifyWriteError(tx.error));
-      try {
-        work(tx.objectStore('tasks'), fail, commit);
-      } catch (error) {
-        fail(error instanceof TaskNotFoundError ? error : classifyWriteError(error));
-      }
-    });
-  }
+  const write = (work) => writeTransaction(db, 'tasks', work, (error) => (error instanceof TaskNotFoundError ? error : null));
 
   return {
     /** @returns {Promise<object[]>} */
     getAll() {
-      return new Promise((resolve, reject) => {
-        let tx;
-        try {
-          tx = db.transaction('tasks', 'readonly');
-        } catch (error) {
-          reject(classifyWriteError(error));
-          return;
-        }
-        const request = tx.objectStore('tasks').getAll();
-        request.onsuccess = () => resolve(request.result);
-        tx.onabort = () => reject(classifyWriteError(tx.error));
-      });
+      return readTransaction(db, 'tasks', (store) => store.getAll());
+    },
+
+    /**
+     * 指定した ID のタスクを読む（他のタブで変更されたタスクの読み直し用）
+     * @param {string[]} ids
+     * @returns {Promise<(object|undefined)[]>} ids と同じ順。存在しない ID は undefined
+     */
+    getMany(ids) {
+      return readTransaction(db, 'tasks', (store) => ids.map((id) => store.get(id)));
     },
 
     /** 新規追加（同じ ID が既にあれば失敗） */
@@ -114,6 +75,45 @@ export function createTaskRepository(db) {
         store.delete(id);
         commit();
       });
+    },
+
+    /**
+     * バックアップの取り込み（1 トランザクション）。
+     * - merge: 保存されている内容を同じトランザクション内で読み、更新日時が新しい方を採用する
+     *   （確認画面を開いている間に別のタブで変更されても、その時点の最新の内容と比べる）
+     * - replace: 全件を削除してから書き込む
+     * どこかで失敗した場合はトランザクションごと取り消され、何も変更されない。
+     * @param {'merge'|'replace'} mode
+     * @param {object[]} tasks 検証済みのタスク
+     * @returns {Promise<{mode: string, added: number, updated: number, unchanged: number, keptNewer: number, removed: number, total: number}>}
+     */
+    async importTasks(mode, tasks) {
+      let result;
+      await write((store, fail, commit) => {
+        if (mode === 'replace') {
+          const count = store.count();
+          store.clear();
+          for (const task of tasks) store.put(task);
+          count.onsuccess = () => {
+            result = { mode, added: tasks.length, updated: 0, unchanged: 0, keptNewer: 0, removed: count.result, total: tasks.length };
+          };
+          commit();
+          return;
+        }
+        const request = store.getAll();
+        request.onsuccess = () => {
+          try {
+            const plan = planMerge(request.result, tasks);
+            for (const task of plan.toPut) store.put(task);
+            commit();
+            const { toPut, ...counts } = plan;
+            result = { mode, ...counts, removed: 0 };
+          } catch (error) {
+            fail(classifyWriteError(error));
+          }
+        };
+      });
+      return result;
     },
   };
 }

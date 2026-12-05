@@ -2,7 +2,7 @@
 // 自動保存: タスク名は Enter／フォーカスが外れたとき、詳細は入力停止 400ms 後、その他は変更した時点。
 // モーダルを閉じる・ページを離れるときは未保存の入力を即時保存する。
 
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
 import { closeDetail, confirmDelete, deleteTask, toggleComplete, updateTask } from '../../state/actions.js';
 import { LIMITS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, cleanCategory, cleanTitle } from '../../domain/task.js';
@@ -56,6 +56,19 @@ function DetailContent({ task, flushRef, onClose }) {
   const draft = useRef({ title, description, category });
   draft.current = { title, description, category };
   const descriptionTimer = useRef(0);
+
+  // 保存された内容が変わったとき（自分の保存・別のタブでの変更）、利用者が入力していない欄は最新の内容に合わせる。
+  // 合わせないと、閉じるときに古い内容を「未保存の入力」とみなして書き戻し、別のタブでの変更を消してしまう。
+  // 入力中の欄はそのまま残し、確定したときに保存する（同じ項目は後から保存した方が残る）。
+  const synced = useRef({ title: task.title, description: task.description, category: task.category ?? '' });
+  useLayoutEffect(() => {
+    const previous = synced.current;
+    const latest = { title: task.title, description: task.description, category: task.category ?? '' };
+    if (latest.title !== previous.title && draft.current.title === previous.title) setTitle(latest.title);
+    if (latest.description !== previous.description && draft.current.description === previous.description) setDescription(latest.description);
+    if (latest.category !== previous.category && draft.current.category === previous.category) setCategory(latest.category);
+    synced.current = latest;
+  }, [task]);
   const deleting = useRef(false);
   const titleErrorTimer = useRef(0);
 

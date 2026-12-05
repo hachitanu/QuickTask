@@ -12,6 +12,7 @@ import { TaskDetailDialog } from '../features/task-detail/TaskDetailDialog.jsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.jsx';
 import { Toasts } from '../components/Toasts.jsx';
 import { DesktopGuideDialog } from '../features/desktop/DesktopGuideDialog.jsx';
+import { DataManagerDialog } from '../features/backup/DataManagerDialog.jsx';
 import { Kanban } from '../features/kanban/Kanban.jsx';
 import { Planner } from '../features/planner/Planner.jsx';
 import { Calendar } from '../features/calendar/Calendar.jsx';
@@ -109,6 +110,7 @@ export function App() {
       <ConfirmDialog />
       <DesktopGuideDialog />
       <ShortcutsDialog />
+      <DataManagerDialog />
       <Toasts />
     </div>
   );

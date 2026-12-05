@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../state/store.js';
 import { countInbox } from '../domain/selectors.js';
+import { backupStatus } from '../domain/backup.js';
 import { Icon, Logo } from '../components/Icon.jsx';
 import { cx } from '../components/TaskParts.jsx';
 import { ROUTES } from './router.js';
-import { openDesktopGuide, openShortcuts } from '../state/actions.js';
+import { openDataManager, openDesktopGuide, openShortcuts } from '../state/actions.js';
 import { useIsAppWindow } from '../features/desktop/displayMode.js';
 
 /* global __APP_VERSION__ */
@@ -24,6 +25,10 @@ export function Sidebar({ route }) {
   const inboxCount = useAppState((s) => countInbox(s.tasks));
   const bump = useBump(inboxCount);
   const appWindow = useIsAppWindow();
+  const tasks = useAppState((s) => s.tasks);
+  const today = useAppState((s) => s.today);
+  const lastExportAt = useAppState((s) => s.backup.lastExportAt);
+  const backup = useMemo(() => backupStatus({ lastExportAt, tasks, today }), [lastExportAt, tasks, today]);
   return (
     <nav class="sidebar" aria-label="メインメニュー">
       <div class="brand">
@@ -63,6 +68,23 @@ export function Sidebar({ route }) {
       </div>
 
       <div class="sidebar-footer">
+        {/* データ管理（エクスポート・インポート）。最終バックアップから 7 日以上経つと控えめに注意表示（決定 Q6） */}
+        <button
+          type="button"
+          class={cx('nav-item sidebar-button sidebar-data', backup.stale && 'is-stale')}
+          onClick={openDataManager}
+          title={`データ管理（最終バックアップ: ${backup.label}）`}
+        >
+          <Icon name="database" />
+          <span class="nav-label sidebar-data-label">
+            データ管理
+            <span class="sidebar-backup" data-testid="sidebar-backup">
+              {backup.stale && <Icon name="alert" size={12} />}
+              最終バックアップ {backup.label}
+            </span>
+          </span>
+          {backup.stale && <span class="sidebar-alert-dot" aria-hidden="true" />}
+        </button>
         <button type="button" class="nav-item sidebar-button" onClick={openShortcuts} title="キーボードショートカット（?）" aria-keyshortcuts="?">
           <Icon name="keyboard" />
           <span class="nav-label">ショートカット</span>

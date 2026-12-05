@@ -148,6 +148,39 @@
   padding: 0 12px;
 }
 
+/* データ管理（2 行目に最終バックアップ） */
+.sidebar-data {
+  position: relative;
+  height: auto;
+  min-height: 38px;
+  padding-block: 6px;
+}
+
+.sidebar-data-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.sidebar-backup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-subtle);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.sidebar-data.is-stale .sidebar-backup {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+/* 狭い画面（アイコンのみ）では、注意表示を点で示す */
+.sidebar-alert-dot {
+  display: none;
+}
+
 /* ---- 上部バー ---- */
 .topbar {
   position: sticky;
@@ -241,6 +274,20 @@
   }
   .sidebar-stat {
     position: relative;
+  }
+  .sidebar-data {
+    padding-block: 0;
+  }
+  .sidebar-alert-dot {
+    display: block;
+    position: absolute;
+    top: 6px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--bg);
+    border-radius: 50%;
+    background: var(--warning);
   }
   .sidebar-stat .count-badge {
     position: absolute;

@@ -97,3 +97,71 @@ export function openDatabase({ onVersionChange, timeoutMs = 10_000 } = {}) {
     request.onblocked = () => settle(reject, new StorageError('blocked'));
   });
 }
+
+/**
+ * 読み書きトランザクションを実行する。work(store) が同期的に例外を投げた場合も中断して reject する。
+ * 書き込みを出したら commit() で即座に確定させる（自動確定を待つ間にページが閉じられて失われるのを防ぐ）。
+ * トランザクションの完了（oncomplete）を待ってから resolve する。中断した場合は何も変更されない。
+ * @param {IDBDatabase} db
+ * @param {string} storeName
+ * @param {(store: IDBObjectStore, fail: (error: Error) => void, commit: () => void) => void} work
+ * @param {(error: unknown) => Error} [passThrough] work から投げられた例外のうち、分類せずにそのまま返すもの
+ */
+export function writeTransaction(db, storeName, work, passThrough = () => null) {
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(storeName, 'readwrite');
+    } catch (error) {
+      reject(classifyWriteError(error));
+      return;
+    }
+    let failure = null;
+    const fail = (error) => {
+      failure = error;
+      try {
+        tx.abort();
+      } catch {
+        // 既に終了している場合
+      }
+    };
+    const commit = () => {
+      try {
+        tx.commit?.();
+      } catch {
+        // 既に中断・確定している場合
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = (event) => event.preventDefault?.(); // onabort でまとめて処理する
+    tx.onabort = () => reject(failure ?? classifyWriteError(tx.error));
+    try {
+      work(tx.objectStore(storeName), fail, commit);
+    } catch (error) {
+      fail(passThrough(error) ?? classifyWriteError(error));
+    }
+  });
+}
+
+/**
+ * 読み取り専用トランザクションで値を読む。read(store) が返したリクエスト（または配列）の結果を返す。
+ * @param {IDBDatabase} db
+ * @param {string} storeName
+ * @param {(store: IDBObjectStore) => IDBRequest|IDBRequest[]} read
+ */
+export function readTransaction(db, storeName, read) {
+  return new Promise((resolve, reject) => {
+    let tx;
+    let requests;
+    try {
+      tx = db.transaction(storeName, 'readonly');
+      requests = read(tx.objectStore(storeName));
+    } catch (error) {
+      reject(classifyWriteError(error));
+      return;
+    }
+    tx.oncomplete = () => resolve(Array.isArray(requests) ? requests.map((r) => r.result) : requests.result);
+    tx.onerror = (event) => event.preventDefault?.();
+    tx.onabort = () => reject(classifyWriteError(tx.error));
+  });
+}
