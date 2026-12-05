@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appLaunchUrl, buildDesktopLaunch, EDGE_PATH, SHORTCUT_TARGET_LIMIT } from '../../src/domain/desktop.js';
+import { appLaunchUrl, buildCaptureLaunch, buildDesktopLaunch, CAPTURE_HASH, EDGE_PATH, SHORTCUT_TARGET_LIMIT } from '../../src/domain/desktop.js';
 import { encodeIco, rgbaToIconBmp } from '../../src/domain/ico.js';
 
 test('起動 URL: ハッシュ・クエリを除き、file / http(s) 以外は扱わない', () => {
@@ -35,6 +35,22 @@ test('起動コマンド: ショートカットに入りきらない長さを検
   const long = buildDesktopLaunch(deep);
   assert.ok(long.length > SHORTCUT_TARGET_LIMIT);
   assert.equal(long.tooLong, true);
+});
+
+test('すぐに Inbox に追加するコマンド: 開いている画面に関係なく #/capture で開く。長さも検査する', () => {
+  const launch = buildCaptureLaunch('file:///C:/Users/yamada/QuickTask/QuickTask.html#/kanban');
+  assert.equal(CAPTURE_HASH, '#/capture');
+  assert.equal(launch.url, 'file:///C:/Users/yamada/QuickTask/QuickTask.html#/capture');
+  assert.equal(launch.shortcut, `"${EDGE_PATH}" --app="file:///C:/Users/yamada/QuickTask/QuickTask.html#/capture"`);
+  assert.equal(launch.length, launch.shortcut.length);
+  assert.equal(launch.tooLong, false);
+  // 通常のコマンドがぎりぎり入る深さでも、#/capture の分だけ長くなる
+  const base = 'file:///C:/Users/yamada/';
+  const filler = 'a'.repeat(SHORTCUT_TARGET_LIMIT - buildDesktopLaunch(`${base}QuickTask.html`).length);
+  const href = `${base}${filler}QuickTask.html`;
+  assert.equal(buildDesktopLaunch(href).tooLong, false);
+  assert.equal(buildCaptureLaunch(href).tooLong, true);
+  assert.equal(buildCaptureLaunch('about:blank'), null);
 });
 
 test('アイコン: RGBA を BMP（下の行から順・BGRA）に変換する', () => {

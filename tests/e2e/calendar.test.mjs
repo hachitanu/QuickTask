@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertClean, makeTask, openApp, readStoredTasks, seedTasks } from './helpers.mjs';
+import { assertClean, makeTask, openApp, readStoredTasks, screenshot, seedTasks } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする
 const NOW = new Date('2026-12-03T10:00:00+09:00');
@@ -149,8 +149,8 @@ test('カレンダー: 前後の月・週表示・「今日」', async (t) => {
   assert.equal(await page.textContent('.calendar-title'), '2026年12月');
 
   await page.click('.segment-week');
-  assert.equal(await page.textContent('.calendar-title'), '2026年11月30日 〜 12月6日');
-  assert.equal(await page.locator('.calendar-cell').count(), 7);
+  assert.equal(await page.textContent('.calendar-title'), '2026年11月30日 〜 12月4日', '週表示は月〜金（決定 Q10）');
+  assert.equal(await page.locator('.calendar-cell').count(), 5);
   await page.click('button[aria-label="次の週"]');
   assert.equal(await first(), '2026-12-07');
   await page.click('.segment-month');
@@ -184,5 +184,51 @@ test('カレンダー: 矢印キーで日付を移動し、Enter で選択する
   await page.keyboard.press('ArrowUp');
   await page.waitForFunction(() => document.activeElement?.dataset.date === '2026-12-24');
   assert.equal(await page.textContent('.calendar-title'), '2026年12月');
+  await assertClean(t, app, assert);
+});
+
+test('カレンダー（週表示）: 月〜金。土日はタスクがある・今日・選んだ日のときだけ表示し、矢印キーは表示している日を移動する（決定 Q10）', async (t) => {
+  const app = await openCalendar([makeTask({ title: '土曜の作業', scheduledDate: '2026-12-12' })]);
+  t.after(() => app.close());
+  const { page } = app;
+  const days = () => page.$$eval('.calendar-cell', (els) => els.map((e) => e.dataset.date));
+  const headers = () => page.$$eval('.calendar-weekday', (els) => els.map((e) => e.textContent).join(''));
+  const focused = () => page.evaluate(() => document.activeElement?.dataset.date);
+
+  // 月表示は 7 列のまま
+  assert.equal(await headers(), '月火水木金土日');
+  assert.deepEqual(await chips(page, '2026-12-12'), ['土曜の作業']);
+
+  await page.click('.segment-week');
+  await page.waitForSelector('.calendar-grid.is-week');
+  assert.deepEqual(await days(), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
+  assert.equal(await headers(), '月火水木金');
+
+  // 金曜から → で次の週の月曜へ（土日を飛ばす）。次の週はタスクのある土曜を出す
+  await page.focus(cell('2026-12-04'));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.activeElement?.dataset.date === '2026-12-07');
+  assert.deepEqual(await days(), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']);
+  assert.equal(await headers(), '月火水木金土');
+  assert.equal(await page.textContent('.calendar-title'), '2026年12月7日 〜 12月12日');
+  await page.keyboard.press('End');
+  assert.equal(await focused(), '2026-12-12', 'End は表示している最後の日（タスクのある土曜）');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.dataset.date === '2026-12-18');
+  assert.equal(await focused(), '2026-12-18', '次の週の土曜は出していないので金曜へ');
+  await page.keyboard.press('End');
+  assert.equal(await focused(), '2026-12-18');
+  await page.keyboard.press('Home');
+  assert.equal(await focused(), '2026-12-14');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => document.activeElement?.dataset.date === '2026-12-12');
+  assert.equal(await focused(), '2026-12-12', '前の週のタスクのある土曜へ（日曜は飛ばす）');
+
+  // 土曜の作業を金曜へドラッグすると、その週の土曜は出さなくなる（選択中でなければ）
+  await page.dragAndDrop(chip('土曜の作業'), cell('2026-12-11'));
+  await page.waitForSelector(`${cell('2026-12-11')} ${chip('土曜の作業')}`);
+  assert.deepEqual(await days(), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
+  assert.equal(await page.locator('.calendar-cell[tabindex="0"]').count(), 1, 'Tab で入れるセルが残る（フォーカスしていた土曜が消えても）');
+  await screenshot(page, '61-calendar-week-weekdays');
   await assertClean(t, app, assert);
 });

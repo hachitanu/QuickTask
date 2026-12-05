@@ -1,6 +1,7 @@
 // 画面切替（URL のハッシュ #/dashboard など。file:// でも再読み込みで同じ画面に戻れる）
 
 import { useEffect, useState } from 'preact/hooks';
+import { CAPTURE_HASH } from '../domain/desktop.js';
 
 export const ROUTES = [
   { id: 'dashboard', label: 'ダッシュボード', icon: 'dashboard' },
@@ -10,6 +11,9 @@ export const ROUTES = [
 ];
 
 const DEFAULT_ROUTE = 'dashboard';
+
+/** 「すぐに Inbox に追加」するウィンドウとして開いたか（QuickTask.html#/capture。起動時に一度だけ判定する） */
+export const isCaptureMode = () => window.location.hash === CAPTURE_HASH;
 
 function parseHash() {
   const match = /^#\/([a-z]+)/.exec(window.location.hash);

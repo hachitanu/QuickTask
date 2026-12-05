@@ -5,7 +5,7 @@ import { useAppState } from '../../state/store.js';
 import { closeDesktopGuide } from '../../state/actions.js';
 import { Dialog } from '../../components/Dialog.jsx';
 import { Icon } from '../../components/Icon.jsx';
-import { buildDesktopLaunch, SHORTCUT_TARGET_LIMIT } from '../../domain/desktop.js';
+import { buildCaptureLaunch, buildDesktopLaunch, SHORTCUT_TARGET_LIMIT } from '../../domain/desktop.js';
 import { createAppIconBlob } from './appIcon.js';
 import { isMacPlatform } from './displayMode.js';
 
@@ -20,6 +20,7 @@ export function DesktopGuideDialog() {
 
 function GuideContent() {
   const launch = useMemo(() => buildDesktopLaunch(location.href), []);
+  const capture = useMemo(() => buildCaptureLaunch(location.href), []);
   const isMac = useMemo(isMacPlatform, []);
   return (
     <div class="desktop-guide">
@@ -33,7 +34,7 @@ function GuideContent() {
         <p class="desktop-guide-lead">
           アドレスバーやタブのない専用ウィンドウで QuickTask を開けるようになります。インストールや管理者権限は不要で、データはこれまでと同じものを使います。
         </p>
-        {launch ? <Steps launch={launch} isMac={isMac} /> : <p class="desktop-guide-warning">この開き方ではショートカットを作れません。QuickTask.html を Edge で直接開いてから、もう一度お試しください。</p>}
+        {launch ? <Steps launch={launch} capture={capture} isMac={isMac} /> : <p class="desktop-guide-warning">この開き方ではショートカットを作れません。QuickTask.html を Edge で直接開いてから、もう一度お試しください。</p>}
       </div>
       <footer class="desktop-guide-footer">
         <button type="button" class="btn btn-secondary" onClick={closeDesktopGuide}>
@@ -44,7 +45,7 @@ function GuideContent() {
   );
 }
 
-function Steps({ launch, isMac }) {
+function Steps({ launch, capture, isMac }) {
   return (
     <>
       <ol class="guide-steps">
@@ -82,6 +83,8 @@ function Steps({ launch, isMac }) {
         </li>
       </ol>
 
+      {!isMac && capture && <CaptureSteps capture={capture} />}
+
       <details class="desktop-guide-more">
         <summary>うまくいかないとき・ほかの使い方</summary>
         <ul>
@@ -97,7 +100,7 @@ function Steps({ launch, isMac }) {
             ショートカットを作らずに試すには、<kbd>Win</kbd>+<kbd>R</kbd> で次を入力します。
             <CommandBox id="desktop-run-command" label="「ファイル名を指定して実行」用のコマンド" text={launch.run} />
           </li>
-          <li>ウィンドウを 2 つ開いた場合、片方での変更は、もう片方を再読み込みするまで表示されません。</li>
+          <li>ウィンドウやタブを 2 つ開いても、片方での変更はもう片方にすぐ反映されます。</li>
           {isMac && (
             <li>
               Mac では、ターミナルで次を実行すると同じ形のウィンドウで開きます（Chrome の場合は "Google Chrome"）。
@@ -107,6 +110,47 @@ function Steps({ launch, isMac }) {
         </ul>
       </details>
     </>
+  );
+}
+
+/** すぐに Inbox に追加するショートカット（Windows のショートカットキーで、QuickTask を開いていなくても呼び出す。決定 Q11） */
+function CaptureSteps({ capture }) {
+  return (
+    <section class="desktop-guide-capture" aria-labelledby="desktop-capture-title">
+      <h3 id="desktop-capture-title">
+        キー操作ですぐに Inbox に追加する<span class="optional">任意</span>
+      </h3>
+      <p class="desktop-guide-lead">
+        QuickTask を開いていなくても、どの画面からでも <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>{' '}
+        などのキーで入力欄だけの小さなウィンドウを開き、タスク名を入れて <kbd>Enter</kbd> で Inbox に追加できます（追加すると自動で閉じます。
+        <kbd>Esc</kbd> で閉じる）。
+      </p>
+      <ol class="guide-steps">
+        <li>
+          <h3>追加用のコマンドをコピー</h3>
+          <CommandBox id="desktop-capture-command" label="すぐに Inbox に追加するショートカット用のコマンド" text={capture.shortcut} />
+          {capture.tooLong && (
+            <p class="desktop-guide-warning" role="note">
+              <Icon name="alert" size={16} />
+              <span>
+                このコマンドは {capture.length} 文字あり、ショートカットに入る上限（{SHORTCUT_TARGET_LIMIT} 文字）を超えています。QuickTask.html を浅いフォルダに移してから作り直してください。
+              </span>
+            </p>
+          )}
+        </li>
+        <li>
+          <h3>ショートカットを作る</h3>
+          <p>上の手順 2 と同じように、デスクトップにショートカットを作ります。名前は「QuickTask に追加」などにします。</p>
+        </li>
+        <li>
+          <h3>キーを割り当てる</h3>
+          <p>
+            作ったショートカットを右クリック →［プロパティ］。［ショートカット キー］の欄をクリックして <kbd>Q</kbd> を押すと「Ctrl + Alt + Q」になります →［OK］。ほかのアプリで使っているキーは避けてください。
+          </p>
+          <p>キーが使えるのは、デスクトップかスタート メニューに置いたショートカットだけです。</p>
+        </li>
+      </ol>
+    </section>
   );
 }
 

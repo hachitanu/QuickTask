@@ -6,7 +6,7 @@ import { useSessionState } from '../../state/sessionState.js';
 import { selectPlanner } from '../../domain/views.js';
 import {
   MAX_DATE_KEY, MIN_DATE_KEY, addDays, dayOfWeek, formatLongDate, formatShortDate, formatWeekRangeLabel, isValidDateKey, startOfWeek,
-  weekdayLabel,
+  weekDaysToShow, weekdayLabel,
 } from '../../domain/dates.js';
 import { EmptyState, TaskList, cx } from '../../components/TaskParts.jsx';
 import { CollapsibleTaskList, GroupLabel, PanelHeader } from '../../components/Groups.jsx';
@@ -71,9 +71,11 @@ export function Planner() {
   );
 }
 
-function WeekStrip({ strip, today, selected, isCurrent, onSelect, onPrev, onNext, onToday, onPick }) {
+function WeekStrip({ strip: week, today, selected, isCurrent, onSelect, onPrev, onNext, onToday, onPick }) {
+  // 土日は、タスクがある・今日・選んだ日のときだけ表示する（決定 Q10）
+  const strip = weekDaysToShow(week, (day) => day === today || day === selected || week.some((d) => d.date === day && d.count > 0), (d) => d.date);
   const first = strip[0].date;
-  const last = strip[6].date;
+  const last = strip[strip.length - 1].date;
   return (
     <nav class="week-strip" aria-label="日付の選択">
       <div class="week-strip-top">
@@ -103,7 +105,7 @@ function WeekStrip({ strip, today, selected, isCurrent, onSelect, onPrev, onNext
         <button type="button" class="icon-btn" aria-label="前の週" title="前の週" onClick={onPrev}>
           <Icon name="chevronLeft" />
         </button>
-        <div class="strip-days">
+        <div class="strip-days" style={{ '--days': strip.length }}>
           {strip.map((d) => {
             const dow = dayOfWeek(d.date);
             return (

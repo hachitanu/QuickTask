@@ -74,7 +74,7 @@
 .strip-days {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr)); /* 土日を出さない週は 5 列（決定 Q10） */
   gap: 6px;
   min-width: 0;
 }

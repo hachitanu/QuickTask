@@ -59,6 +59,28 @@ export function dayOfWeek(key) {
   return new Date(keyToUtc(key)).getUTCDay();
 }
 
+/** 土曜・日曜か */
+export function isWeekend(key) {
+  const dow = dayOfWeek(key);
+  return dow === 0 || dow === 6;
+}
+
+/**
+ * 週の表示に出す日（2026-12-05 決定 Q10）: 月〜金と、表示が必要な土日だけ。
+ * 土日は keep(day) が true のとき（その日にタスクがある・今日・選択中の日）だけ出し、隠れて見落とさないようにする。
+ * @template T
+ * @param {T[]} items 日付キー、または日付を持つ項目
+ * @param {(day: string) => boolean} keep
+ * @param {(item: T) => string} [dateOf]
+ * @returns {T[]}
+ */
+export function weekDaysToShow(items, keep, dateOf = (item) => /** @type {string} */ (item)) {
+  return items.filter((item) => {
+    const day = dateOf(item);
+    return !isWeekend(day) || keep(day);
+  });
+}
+
 /** 週の初日（weekStartsOn: 0=日曜, 1=月曜） */
 export function startOfWeek(key, weekStartsOn = 1) {
   return addDays(key, -((dayOfWeek(key) - weekStartsOn + 7) % 7));

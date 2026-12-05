@@ -5,12 +5,12 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
 import { openDetail, showToast, updateTask } from '../../state/actions.js';
 import { useSessionState } from '../../state/sessionState.js';
-import { calendarMove, calendarMoveMessage, isDuePlacement, selectCalendar, tasksOnCalendarDate } from '../../domain/views.js';
+import { calendarDate, calendarMove, calendarMoveMessage, isDuePlacement, selectCalendar, tasksOnCalendarDate } from '../../domain/views.js';
 import { isOverdue } from '../../domain/selectors.js';
 import { PRIORITY_LABELS } from '../../domain/task.js';
 import {
-  addDays, addMonths, dayOfWeek, eachDay, endOfWeek, formatLongDate, formatMonthLabel, formatWeekRangeLabel, monthGridRange, startOfMonth,
-  startOfWeek, weekdayLabel,
+  addDays, addMonths, dayOfWeek, eachDay, endOfWeek, formatLongDate, formatMonthLabel, formatWeekRangeLabel, isWeekend, monthGridRange,
+  startOfMonth, startOfWeek, weekDaysToShow, weekdayLabel,
 } from '../../domain/dates.js';
 import { TaskList, cx } from '../../components/TaskParts.jsx';
 import { CollapsibleTaskList, PanelHeader } from '../../components/Groups.jsx';
@@ -42,8 +42,21 @@ export function Calendar() {
   const dayTasks = useMemo(() => tasksOnCalendarDate(tasks, today, sel), [tasks, today, sel]);
 
   const inRange = (day) => day >= range.start && day <= range.end;
-  // 矢印キーで移動する起点（Tab で入ったときにフォーカスされるセル）
-  const tabStop = [focusDate, sel, today].find((d) => d && inRange(d) && (view === 'week' || d.slice(0, 7) === base.slice(0, 7))) ?? (view === 'month' ? startOfMonth(base) : range.start);
+  // 週表示では、土日はタスクがある・今日・選択中の日のときだけ出す（決定 Q10。月表示は 7 列のまま）
+  const keepWeekend = (day) =>
+    day === today || day === sel || (inRange(day) ? data.byDate.has(day) : tasks.some((t) => calendarDate(t) === day));
+  const shows = (day) => view === 'month' || !isWeekend(day) || keepWeekend(day);
+  const shownDays = view === 'month' ? days : weekDaysToShow(days, keepWeekend);
+  // 矢印キーで移動する起点（Tab で入ったときにフォーカスされるセル。表示していない土日は除く）
+  const tabStop =
+    [focusDate, sel, today].find((d) => d && inRange(d) && shows(d) && (view === 'week' || d.slice(0, 7) === base.slice(0, 7))) ??
+    (view === 'month' ? startOfMonth(base) : shownDays[0]);
+  /** 出していない土日に当たったら、dir の向きに表示している日まで進める */
+  const nearestShown = (day, dir) => {
+    let d = day;
+    for (let i = 0; i < 2 && !shows(d); i++) d = addDays(d, dir);
+    return d;
+  };
 
   useLayoutEffect(() => {
     if (!pendingFocus.current || !focusDate) return;
@@ -78,13 +91,14 @@ export function Calendar() {
     const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
     if (e.key in steps) {
       e.preventDefault();
-      focusCell(addDays(day, steps[e.key]));
+      const step = steps[e.key];
+      focusCell(nearestShown(addDays(day, step), Math.abs(step) === 1 ? step : -1));
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
-      focusCell(e.key === 'Home' ? startOfWeek(day) : endOfWeek(day));
+      focusCell(e.key === 'Home' ? startOfWeek(day) : nearestShown(endOfWeek(day), -1));
     } else if (e.key === 'PageUp' || e.key === 'PageDown') {
       e.preventDefault();
-      focusCell(addMonths(day, e.key === 'PageUp' ? -1 : 1));
+      focusCell(nearestShown(addMonths(day, e.key === 'PageUp' ? -1 : 1), -1));
     } else if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
       setSelected(day);
@@ -131,9 +145,11 @@ export function Calendar() {
     onDrop: (e) => drop(e, day),
   });
 
-  const title = view === 'month' ? formatMonthLabel(base) : formatWeekRangeLabel(range.start, range.end);
+  const title = view === 'month' ? formatMonthLabel(base) : formatWeekRangeLabel(shownDays[0], shownDays[shownDays.length - 1]);
   const weeks = [];
-  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  if (view === 'week') weeks.push(shownDays);
+  else for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  const headers = view === 'week' ? shownDays.map(weekdayLabel) : WEEKDAY_HEADERS;
 
   return (
     <div class="page calendar">
@@ -175,9 +191,9 @@ export function Calendar() {
       </header>
 
       <div class="calendar-layout">
-        <div class={cx('calendar-grid', view === 'week' && 'is-week')} role="grid" aria-label={title}>
+        <div class={cx('calendar-grid', view === 'week' && 'is-week')} role="grid" aria-label={title} style={{ '--days': weeks[0].length }}>
           <div class="calendar-row calendar-weekdays" role="row">
-            {WEEKDAY_HEADERS.map((label) => (
+            {headers.map((label) => (
               <div key={label} role="columnheader" class={cx('calendar-weekday', (label === '土' || label === '日') && 'is-weekend')}>
                 {label}
               </div>

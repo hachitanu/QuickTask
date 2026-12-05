@@ -470,19 +470,19 @@ test('キーボードだけで主要操作が完結する: 追加 → 詳細で�
   await kb.press('Escape');
   await kb.press('3');
   await page.waitForSelector('.week-strip');
-  await tabTo(page, '.strip-day[data-date="2026-12-05"]');
+  await tabTo(page, '.strip-day[data-date="2026-12-02"]');
   await kb.press('Enter');
   await page.waitForSelector('.panel-day');
   await tabTo(page, '.day-add-button');
   await kb.press('Enter');
-  await waitFocus(page, () => document.activeElement?.id === 'planner-add-2026-12-05');
-  await kb.type('土曜に追加');
+  await waitFocus(page, () => document.activeElement?.id === 'planner-add-2026-12-02');
+  await kb.type('水曜に追加');
   await kb.press('Enter');
   await page.waitForSelector('.panel-day .task-row');
   await kb.press('Escape');
   await waitFocus(page, () => document.activeElement?.matches('.day-add-button'));
-  task = await titleOf('土曜に追加');
-  assert.deepEqual([task.status, task.scheduledDate], ['todo', '2026-12-05']);
+  task = await titleOf('水曜に追加');
+  assert.deepEqual([task.status, task.scheduledDate], ['todo', '2026-12-02']);
 
   // 8. ダッシュボードへ戻り、ショートカット一覧を開いて閉じる
   await kb.press('1');

@@ -46,3 +46,18 @@ export function buildDesktopLaunch(href, { edgePath = EDGE_PATH } = {}) {
     tooLong: shortcut.length > SHORTCUT_TARGET_LIMIT,
   };
 }
+
+/** 「すぐに Inbox に追加」するウィンドウとして開く URL のハッシュ（決定 Q11） */
+export const CAPTURE_HASH = '#/capture';
+
+/**
+ * 「すぐに Inbox に追加」するウィンドウの起動コマンド（ショートカットにキーを割り当てて使う）。
+ * @returns {null | {url: string, shortcut: string, length: number, tooLong: boolean}}
+ */
+export function buildCaptureLaunch(href, { edgePath = EDGE_PATH } = {}) {
+  const base = appLaunchUrl(href);
+  if (!base) return null;
+  const url = `${base}${CAPTURE_HASH}`;
+  const shortcut = `"${edgePath}" --app="${url}"`;
+  return { url, shortcut, length: shortcut.length, tooLong: shortcut.length > SHORTCUT_TARGET_LIMIT };
+}

@@ -411,6 +411,22 @@
   font-size: 13px;
 }
 
+.desktop-guide-capture {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.desktop-guide-capture > h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.desktop-guide-capture .guide-steps {
+  margin-top: 14px;
+}
+
 .optional {
   margin-left: 8px;
   padding: 1px 7px;
