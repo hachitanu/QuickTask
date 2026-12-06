@@ -113,7 +113,11 @@ function Steps({ launch, capture, isMac }) {
   );
 }
 
-/** すぐに Inbox に追加するショートカット（Windows のショートカットキーで、QuickTask を開いていなくても呼び出す。決定 Q11） */
+/**
+ * すぐに Inbox に追加するショートカット（決定 Q11）。QuickTask を開いていなくても呼び出す。
+ * タスクバーの左端にピン留めし、Windows 標準の Win+1 で開く（2026-12-06 変更。当初の Ctrl+Alt+Q（ショートカットのプロパティで割り当てるキー）は、
+ * 押しにくく、デスクトップに置いても反応しないことがあったため）
+ */
 function CaptureSteps({ capture }) {
   return (
     <section class="desktop-guide-capture" aria-labelledby="desktop-capture-title">
@@ -121,9 +125,8 @@ function CaptureSteps({ capture }) {
         キー操作ですぐに Inbox に追加する<span class="optional">任意</span>
       </h3>
       <p class="desktop-guide-lead">
-        QuickTask を開いていなくても、どの画面からでも <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>{' '}
-        などのキーで入力欄だけの小さなウィンドウを開き、タスク名を入れて <kbd>Enter</kbd> で Inbox に追加できます（追加すると自動で閉じます。
-        <kbd>Esc</kbd> で閉じる）。
+        QuickTask を開いていなくても、どの画面からでも <kbd>Win</kbd>+<kbd>1</kbd> で入力欄だけの小さなウィンドウを開き、タスク名を入れて{' '}
+        <kbd>Enter</kbd> で Inbox に追加できます（追加すると自動で閉じます。<kbd>Esc</kbd> で閉じる）。
       </p>
       <ol class="guide-steps">
         <li>
@@ -143,11 +146,15 @@ function CaptureSteps({ capture }) {
           <p>上の手順 2 と同じように、デスクトップにショートカットを作ります。名前は「QuickTask に追加」などにします。</p>
         </li>
         <li>
-          <h3>キーを割り当てる</h3>
+          <h3>タスクバーの左端にピン留めする</h3>
           <p>
-            作ったショートカットを右クリック →［プロパティ］。［ショートカット キー］の欄をクリックして <kbd>Q</kbd> を押すと「Ctrl + Alt + Q」になります →［OK］。ほかのアプリで使っているキーは避けてください。
+            作ったショートカットを右クリック →［タスクバーにピン留めする］（Windows 11 で見つからない場合は［その他のオプションを確認］）。タスクバーに出たアイコンを、ピン留めしたアイコンの一番左へドラッグします。これで{' '}
+            <kbd>Win</kbd>+<kbd>1</kbd> で開くようになります（Windows の機能で、左から 2 番目なら <kbd>Win</kbd>+<kbd>2</kbd>）。
           </p>
-          <p>キーが使えるのは、デスクトップかスタート メニューに置いたショートカットだけです。</p>
+          <p>
+            <kbd>Win</kbd>+<kbd>1</kbd> を押しても QuickTask の画面に切り替わるだけで入力欄が開かないときは、<kbd>Shift</kbd>+<kbd>Win</kbd>+<kbd>1</kbd>{' '}
+            を押してください（いつも新しいウィンドウで開きます）。
+          </p>
         </li>
       </ol>
     </section>

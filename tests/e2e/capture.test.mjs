@@ -141,7 +141,7 @@ test('すぐに Inbox に追加: 通常のタブで開いて閉じられない�
   await assertClean(t, app, assert);
 });
 
-test('すぐに Inbox に追加: 「アプリとして使う」の案内に、#/capture で開くコマンドとキーの設定手順を出す', async (t) => {
+test('すぐに Inbox に追加: 「アプリとして使う」の案内に、#/capture で開くコマンドと、タスクバーの左端にピン留めして Win+1 で開く手順を出す', async (t) => {
   const app = await openApp({ time: NOW, url: `${APP_URL}#/kanban` });
   t.after(() => app.close());
   const { page } = app;
@@ -149,10 +149,23 @@ test('すぐに Inbox に追加: 「アプリとして使う」の案内に、#/
   await page.click('.sidebar-desktop');
   await page.waitForSelector('dialog.dialog-desktop[open]');
   assert.equal(await page.inputValue('#desktop-capture-command'), `"${EDGE}" --app="${APP_URL}#/capture"`);
-  assert.match(await page.textContent('.desktop-guide-capture'), /［ショートカット キー］の欄をクリックして Q を押すと「Ctrl \+ Alt \+ Q」になります/);
-  assert.match(await page.textContent('.desktop-guide-capture'), /デスクトップかスタート メニューに置いたショートカットだけ/);
+  const guide = await page.textContent('.desktop-guide-capture');
+  assert.match(guide, /どの画面からでも Win\+1 で入力欄だけの小さなウィンドウを開き/);
+  assert.match(guide, /タスクバーの左端にピン留めする/);
+  assert.match(guide, /ピン留めしたアイコンの一番左へドラッグします。これで Win\+1 で開くようになります/);
+  assert.match(guide, /Shift\+Win\+1 を押してください（いつも新しいウィンドウで開きます）/);
+  assert.doesNotMatch(guide, /Ctrl|Alt/, '以前のキー（Ctrl+Alt+Q）の案内は残さない');
   assert.match(await page.textContent('.desktop-guide-more'), /片方での変更はもう片方にすぐ反映されます/);
   await page.locator('.desktop-guide-capture').scrollIntoViewIfNeeded();
   await screenshot(page, '63-desktop-guide-capture');
+
+  // ショートカット一覧にも Win+1 を出す
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.dialog-desktop', { state: 'hidden' });
+  await page.keyboard.press('?');
+  await page.waitForSelector('dialog.dialog-shortcuts[open]');
+  const list = await page.textContent('dialog.dialog-shortcuts');
+  assert.match(list, /Win\s*\+?\s*1\s*QuickTask を開いていなくても Inbox に追加（「アプリとして使う」の手順で、追加用のショートカットをタスクバーの左端にピン留めした場合）/);
+  assert.doesNotMatch(list, /Alt/);
   await assertClean(t, app, assert);
 });
