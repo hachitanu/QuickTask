@@ -230,3 +230,19 @@
     grid-template-columns: repeat(4, 272px);
   }
 }
+
+/* タスクの色（決定 Q12）: カードの左端の帯 */
+.kanban-card.has-color::before {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 5px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--task-color);
+  content: "";
+}
+
+.kanban-card.has-color.is-done::before {
+  opacity: 0.45;
+}

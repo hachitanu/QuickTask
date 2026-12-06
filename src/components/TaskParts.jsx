@@ -1,8 +1,9 @@
 // タスク表示の共通部品: チェックボックス・優先度・日付チップ・タスク行
 
-import { PRIORITY_LABELS } from '../domain/task.js';
+import { PRIORITY_LABELS, colorLabel } from '../domain/task.js';
 import { taskDateBadges } from '../domain/selectors.js';
 import { openDetail, toggleComplete } from '../state/actions.js';
+import { useAppState } from '../state/store.js';
 import { Icon } from './Icon.jsx';
 import { beginTaskDrag, endTaskDrag } from './dnd.js';
 import { confirmAndDelete, rememberFocus, restoreFocusOnRemoval } from './focus.js';
@@ -62,9 +63,27 @@ export function DateBadges({ task, today }) {
 /** Delete キー（修飾キーなし）で削除するか */
 export const isDeleteKey = (e) => e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
 
-/** 一覧のタスク行。行のクリック・Enter で詳細を開く。Delete で削除（確認あり）。dragSource を指定するとドラッグできる（カレンダーへ移す） */
-export function TaskRow({ task, today, actions, dragSource }) {
+/** 色の付いたタスクに付けるクラス（左端の帯・チップの塗り。決定 Q12） */
+export const colorClass = (task) => task.color && cx('has-color', `color-${task.color}`);
+
+/** 色の名前（読み上げ・ツールチップ用）。色なしは空文字 */
+export function useColorName(task) {
+  const labels = useAppState((s) => s.colorLabels);
+  return task.color ? colorLabel(task.color, labels) : '';
+}
+
+/** 色の見本（凡例など） */
+export function ColorDot({ color }) {
+  return <span class={cx('color-dot', `color-${color}`)} aria-hidden="true" />;
+}
+
+/**
+ * 一覧のタスク行。行のクリック・Enter で詳細を開く。Delete で削除（確認あり）。dragSource を指定するとドラッグできる。
+ * onMoveKey を指定すると Shift+↑/↓ で並べ替えられる（今日のやる順）。dropMark: 並べ替えの位置表示（'before' | 'after'）
+ */
+export function TaskRow({ task, today, actions, dragSource, onMoveKey, dropMark }) {
   const done = task.status === 'done';
+  const colorName = useColorName(task);
   const drag = dragSource
     ? {
         draggable: true,
@@ -80,12 +99,20 @@ export function TaskRow({ task, today, actions, dragSource }) {
     : {};
   return (
     <li
-      class={cx('task-row', done && 'is-done', dragSource && 'is-draggable')}
+      class={cx('task-row', done && 'is-done', dragSource && 'is-draggable', colorClass(task), dropMark && `is-drop-${dropMark}`)}
       data-task-id={task.id}
+      title={colorName ? `色: ${colorName}` : undefined}
       onKeyDown={(e) => {
-        if (!isDeleteKey(e)) return;
+        if (isDeleteKey(e)) {
+          e.preventDefault();
+          confirmAndDelete(task, e.target);
+          return;
+        }
+        if (!onMoveKey || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        if (!e.target.closest('.task-row-main')) return;
         e.preventDefault();
-        confirmAndDelete(task, e.target);
+        onMoveKey(task, e.key === 'ArrowUp' ? -1 : 1);
       }}
       {...drag}
     >
@@ -99,8 +126,14 @@ export function TaskRow({ task, today, actions, dragSource }) {
         onToggle={() => toggleComplete(task)}
         label={done ? `「${task.title}」を未完了に戻す` : `「${task.title}」を完了にする`}
       />
-      <button type="button" class="task-row-main" aria-keyshortcuts="Delete" onClick={() => openDetail(task.id)}>
+      <button
+        type="button"
+        class="task-row-main"
+        aria-keyshortcuts={onMoveKey ? 'Shift+ArrowUp Shift+ArrowDown Delete' : 'Delete'}
+        onClick={() => openDetail(task.id)}
+      >
         <span class="task-title">{task.title}</span>
+        {colorName && <span class="visually-hidden">（色: {colorName}）</span>}
         {!done && (
           <span class="task-meta">
             {task.category && (

@@ -12,6 +12,7 @@ import { EmptyState, TaskList, cx } from '../../components/TaskParts.jsx';
 import { CollapsibleTaskList, GroupLabel, PanelHeader } from '../../components/Groups.jsx';
 import { InlineAdd } from '../../components/InlineAdd.jsx';
 import { Icon } from '../../components/Icon.jsx';
+import { TodayTaskList } from '../../components/TodayList.jsx';
 
 const GROUP_LIMIT = 20;
 const UNDATED_COLLAPSE_OVER = 10;
@@ -189,20 +190,7 @@ function AllView({ data, today }) {
             日付未設定のタスクから、今日やるものを決めましょう。
           </EmptyState>
         )}
-        {data.overdue.length > 0 && (
-          <div class="task-group">
-            <GroupLabel tone="danger" count={data.overdue.length}>
-              期限超過
-            </GroupLabel>
-            <CollapsibleTaskList tasks={data.overdue} today={today} limit={GROUP_LIMIT} />
-          </div>
-        )}
-        {data.today.length > 0 && (
-          <div class="task-group">
-            {data.overdue.length > 0 && <GroupLabel count={data.today.length}>今日</GroupLabel>}
-            <CollapsibleTaskList tasks={data.today} today={today} limit={GROUP_LIMIT} />
-          </div>
-        )}
+        {remaining > 0 && <TodayTaskList overdue={data.overdue} todayTasks={data.today} today={today} limit={GROUP_LIMIT} />}
         {data.doneToday.length > 0 && (
           <div class="task-group is-done-group">
             <GroupLabel tone="success" count={data.doneToday.length}>
@@ -278,17 +266,9 @@ function DayView({ data, today, showDone, onBack }) {
           {showDone ? null : '完了したタスクは「完了を表示」で確認できます。'}
         </EmptyState>
       )}
-      {data.overdue.length > 0 && (
+      {isToday && count > 0 && <TodayTaskList overdue={data.overdue} todayTasks={data.open} today={today} limit={GROUP_LIMIT} />}
+      {!isToday && data.open.length > 0 && (
         <div class="task-group">
-          <GroupLabel tone="danger" count={data.overdue.length}>
-            期限超過
-          </GroupLabel>
-          <CollapsibleTaskList tasks={data.overdue} today={today} limit={GROUP_LIMIT} />
-        </div>
-      )}
-      {data.open.length > 0 && (
-        <div class="task-group">
-          {data.overdue.length > 0 && <GroupLabel count={data.open.length}>今日</GroupLabel>}
           <CollapsibleTaskList tasks={data.open} today={today} limit={GROUP_LIMIT} />
         </div>
       )}

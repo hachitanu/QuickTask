@@ -17,6 +17,9 @@ import { todayKey } from '../domain/dates.js';
  * @property {object[]} toasts 通知
  * @property {{persisted: boolean|null, invalidCount: number}} storage persisted: 自動削除からの保護 / invalidCount: 不正な形式のため表示していない件数
  * @property {{lastExportAt: string|null}} backup 最終バックアップ日時（ISO）
+ * @property {Record<string, string>} colorLabels 色の名前（例: { red: '案件', blue: '社内' }。名前のない色は含めない）
+ * @property {{date: string, ids: string[]}|null} todayOrder 今日のやる順（その日だけ有効）
+ * @property {boolean} colorLabelsOpen 色の名前の設定
  */
 
 /** @type {AppState} */
@@ -33,6 +36,9 @@ let state = {
   toasts: [],
   storage: { persisted: null, invalidCount: 0 },
   backup: { lastExportAt: null },
+  colorLabels: {},
+  todayOrder: null,
+  colorLabelsOpen: false,
 };
 
 const listeners = new Set();

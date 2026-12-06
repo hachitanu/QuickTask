@@ -16,6 +16,9 @@ export function endTaskDrag() {
   current = null;
 }
 
+/** ドラッグを始めた場所（'kanban' | 'calendar' | 'today' など）。ドラッグ中でなければ null */
+export const draggedSource = () => current?.source ?? null;
+
 export function draggedTaskId(e) {
   return e.dataTransfer?.getData(DRAG_TYPE) || current?.id || null;
 }

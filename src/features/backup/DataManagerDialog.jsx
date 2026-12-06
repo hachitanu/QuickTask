@@ -290,7 +290,7 @@ function Confirm({ view, headingRef, onBack }) {
 
   const run = async () => {
     setBusy(true);
-    const result = await importBackup({ mode, tasks: backup.tasks, backupFirst: replace && backupFirst });
+    const result = await importBackup({ mode, tasks: backup.tasks, colorLabels: backup.colorLabels, backupFirst: replace && backupFirst });
     if (result) closeDataManager();
     else if (mounted.current) setBusy(false); // 失敗時はこの画面のまま（データは変わっていない）
   };

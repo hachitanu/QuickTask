@@ -836,3 +836,148 @@ h2[tabindex="-1"]:focus-visible {
   outline-offset: 4px;
   border-radius: 4px;
 }
+
+/* ---------------------------------------------------------------------------
+   タスクの色（決定 Q12）: 行・カードの左端の帯、カレンダーのチップ、色の選択
+   --------------------------------------------------------------------------- */
+.color-red { --task-color: var(--tag-red); }
+.color-orange { --task-color: var(--tag-orange); }
+.color-yellow { --task-color: var(--tag-yellow); }
+.color-green { --task-color: var(--tag-green); }
+.color-teal { --task-color: var(--tag-teal); }
+.color-blue { --task-color: var(--tag-blue); }
+.color-purple { --task-color: var(--tag-purple); }
+.color-pink { --task-color: var(--tag-pink); }
+
+.task-row.has-color::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--task-color);
+  content: "";
+}
+
+.task-row.has-color.is-done::before {
+  opacity: 0.45;
+}
+
+.color-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--task-color);
+}
+
+/* 色の選択（詳細） */
+.color-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.color-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.color-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color-swatch {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--task-color);
+  color: #fff;
+  transition: transform var(--duration-fast);
+}
+
+.color-option.is-none .color-swatch {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--text-subtle);
+}
+
+.color-option:hover .color-swatch {
+  transform: scale(1.1);
+}
+
+.color-option input:checked + .color-swatch {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--task-color, var(--text-subtle));
+}
+
+.color-option input:focus-visible + .color-swatch {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.color-field-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.color-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   今日のやる順（決定 Q13）: 並べ替えの位置表示
+   --------------------------------------------------------------------------- */
+.task-row.is-drop-before::after,
+.task-row.is-drop-after::after {
+  position: absolute;
+  right: 4px;
+  left: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: "";
+  pointer-events: none;
+}
+
+.task-row.is-drop-before::after {
+  top: -2px;
+}
+
+.task-row.is-drop-after::after {
+  bottom: -2px;
+}
+
+.today-order-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.today-order-reset {
+  margin-left: auto;
+}

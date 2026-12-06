@@ -6,7 +6,7 @@
 // - インポートは 1 つのトランザクションで行い、途中で失敗したら何も変更しない（FR-BK-08）
 
 import { classifyWriteError, readTransaction, writeTransaction } from './db.js';
-import { planMerge } from '../domain/backup.js';
+import { mergeColorLabels, planMerge } from '../domain/backup.js';
 
 export class TaskNotFoundError extends Error {
   constructor(id) {
@@ -17,7 +17,7 @@ export class TaskNotFoundError extends Error {
 }
 
 export function createTaskRepository(db) {
-  const write = (work) => writeTransaction(db, 'tasks', work, (error) => (error instanceof TaskNotFoundError ? error : null));
+  const write = (work, stores = 'tasks') => writeTransaction(db, stores, work, (error) => (error instanceof TaskNotFoundError ? error : null));
 
   return {
     /** @returns {Promise<object[]>} */
@@ -82,38 +82,41 @@ export function createTaskRepository(db) {
      * - merge: 保存されている内容を同じトランザクション内で読み、更新日時が新しい方を採用する
      *   （確認画面を開いている間に別のタブで変更されても、その時点の最新の内容と比べる）
      * - replace: 全件を削除してから書き込む
+     * - colorLabels: ファイルの色の名前（ない場合は null）。今の名前と合わせた結果を同じトランザクションで保存する（mergeColorLabels）
      * どこかで失敗した場合はトランザクションごと取り消され、何も変更されない。
      * @param {'merge'|'replace'} mode
      * @param {object[]} tasks 検証済みのタスク
-     * @returns {Promise<{mode: string, added: number, updated: number, unchanged: number, keptNewer: number, removed: number, total: number}>}
+     * @param {object|null} [colorLabels] 検証済みの色の名前
+     * @returns {Promise<{mode: string, added: number, updated: number, unchanged: number, keptNewer: number, removed: number, total: number, colorLabels: object}>}
      */
-    async importTasks(mode, tasks) {
+    async importTasks(mode, tasks, colorLabels = null) {
       let result;
-      await write((store, fail, commit) => {
-        if (mode === 'replace') {
-          const count = store.count();
-          store.clear();
-          for (const task of tasks) store.put(task);
-          count.onsuccess = () => {
-            result = { mode, added: tasks.length, updated: 0, unchanged: 0, keptNewer: 0, removed: count.result, total: tasks.length };
-          };
-          commit();
-          return;
-        }
-        const request = store.getAll();
-        request.onsuccess = () => {
+      let labels = null;
+      await write((store, fail, commit, tx) => {
+        const meta = tx.objectStore('meta');
+        // 先に今の色の名前と（追加のときは）今のタスクを読み、すべて揃ってから書き込んで確定する
+        const currentLabels = meta.get('colorLabels');
+        const current = mode === 'replace' ? store.count() : store.getAll();
+        current.onsuccess = () => {
           try {
-            const plan = planMerge(request.result, tasks);
-            for (const task of plan.toPut) store.put(task);
+            labels = mergeColorLabels(currentLabels.result?.value ?? null, colorLabels, mode);
+            meta.put({ key: 'colorLabels', value: labels });
+            if (mode === 'replace') {
+              store.clear();
+              for (const task of tasks) store.put(task);
+              result = { mode, added: tasks.length, updated: 0, unchanged: 0, keptNewer: 0, removed: current.result, total: tasks.length };
+            } else {
+              const { toPut, ...counts } = planMerge(current.result, tasks);
+              for (const task of toPut) store.put(task);
+              result = { mode, ...counts, removed: 0 };
+            }
             commit();
-            const { toPut, ...counts } = plan;
-            result = { mode, ...counts, removed: 0 };
           } catch (error) {
             fail(classifyWriteError(error));
           }
         };
-      });
-      return result;
+      }, ['tasks', 'meta']);
+      return { ...result, colorLabels: labels };
     },
   };
 }

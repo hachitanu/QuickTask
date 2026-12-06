@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.jsx';
 import { Toasts } from '../components/Toasts.jsx';
 import { DesktopGuideDialog } from '../features/desktop/DesktopGuideDialog.jsx';
 import { DataManagerDialog } from '../features/backup/DataManagerDialog.jsx';
+import { ColorLabelsDialog } from '../features/colors/ColorLabelsDialog.jsx';
 import { Kanban } from '../features/kanban/Kanban.jsx';
 import { Planner } from '../features/planner/Planner.jsx';
 import { Calendar } from '../features/calendar/Calendar.jsx';
@@ -111,6 +112,7 @@ export function App() {
       <DesktopGuideDialog />
       <ShortcutsDialog />
       <DataManagerDialog />
+      <ColorLabelsDialog />
       <Toasts />
     </div>
   );

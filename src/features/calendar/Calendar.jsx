@@ -3,16 +3,16 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
-import { openDetail, showToast, updateTask } from '../../state/actions.js';
+import { openColorLabels, openDetail, showToast, updateTask } from '../../state/actions.js';
 import { useSessionState } from '../../state/sessionState.js';
 import { calendarDate, calendarMove, calendarMoveMessage, isDuePlacement, selectCalendar, tasksOnCalendarDate } from '../../domain/views.js';
 import { isOverdue } from '../../domain/selectors.js';
-import { PRIORITY_LABELS } from '../../domain/task.js';
+import { PRIORITY_LABELS, TASK_COLORS, colorLabel } from '../../domain/task.js';
 import {
   addDays, addMonths, dayOfWeek, eachDay, endOfWeek, formatLongDate, formatMonthLabel, formatWeekRangeLabel, isWeekend, monthGridRange,
   startOfMonth, startOfWeek, weekDaysToShow, weekdayLabel,
 } from '../../domain/dates.js';
-import { TaskList, cx } from '../../components/TaskParts.jsx';
+import { ColorDot, TaskList, colorClass, cx } from '../../components/TaskParts.jsx';
 import { CollapsibleTaskList, PanelHeader } from '../../components/Groups.jsx';
 import { InlineAdd } from '../../components/InlineAdd.jsx';
 import { Icon } from '../../components/Icon.jsx';
@@ -26,6 +26,7 @@ const WEEKDAY_HEADERS = ['月', '火', '水', '木', '金', '土', '日'];
 export function Calendar() {
   const tasks = useAppState((s) => s.tasks);
   const today = useAppState((s) => s.today);
+  const colorLabels = useAppState((s) => s.colorLabels);
   const [view, setView] = useSessionState('calendar.view', 'month');
   const [anchor, setAnchor] = useSessionState('calendar.anchor', null); // 表示中の月・週に含まれる日（null = 今日）
   const [selected, setSelected] = useSessionState('calendar.selected', null); // 選択中の日（null = 今日）
@@ -190,6 +191,8 @@ export function Calendar() {
         </div>
       </header>
 
+      <ColorLegend byDate={data.byDate} labels={colorLabels} />
+
       <div class="calendar-layout">
         <div class={cx('calendar-grid', view === 'week' && 'is-week')} role="grid" aria-label={title} style={{ '--days': weeks[0].length }}>
           <div class="calendar-row calendar-weekdays" role="row">
@@ -225,7 +228,7 @@ export function Calendar() {
                     {list.length > 0 && (
                       <ul class="calendar-chips">
                         {list.slice(0, limit).map((task) => (
-                          <CalendarChip key={task.id} task={task} today={today} />
+                          <CalendarChip key={task.id} task={task} today={today} colorName={task.color ? colorLabel(task.color, colorLabels) : ''} />
                         ))}
                       </ul>
                     )}
@@ -274,12 +277,35 @@ export function Calendar() {
   );
 }
 
-const CalendarChip = memo(function CalendarChip({ task, today }) {
+/** 表示中の範囲で使われている色と、その名前（決定 Q12）。色の付いたタスクがなければ出さない */
+function ColorLegend({ byDate, labels }) {
+  const used = new Set();
+  for (const list of byDate.values()) for (const task of list) if (task.color) used.add(task.color);
+  if (used.size === 0) return null;
+  return (
+    <div class="calendar-legend" role="group" aria-label="色の凡例">
+      <span class="calendar-legend-title">色</span>
+      {TASK_COLORS.filter((c) => used.has(c)).map((c) => (
+        <span key={c} class="calendar-legend-item" data-color={c} title={colorLabel(c, labels)}>
+          <ColorDot color={c} />
+          {colorLabel(c, labels)}
+        </span>
+      ))}
+      <button type="button" class="btn btn-ghost btn-xs calendar-legend-edit" onClick={openColorLabels}>
+        <Icon name="edit" size={14} />
+        色の名前を設定
+      </button>
+    </div>
+  );
+}
+
+const CalendarChip = memo(function CalendarChip({ task, today, colorName }) {
   const done = task.status === 'done';
   const overdue = isOverdue(task, today);
   const dueOnly = isDuePlacement(task);
   const description = [
     task.title,
+    colorName ? `色: ${colorName}` : null,
     dueOnly ? '期限' : null,
     task.priority !== 'medium' ? `優先度 ${PRIORITY_LABELS[task.priority]}` : null,
     overdue ? '期限超過' : null,
@@ -289,7 +315,7 @@ const CalendarChip = memo(function CalendarChip({ task, today }) {
     .join('・');
   return (
     <li
-      class={cx('calendar-chip', `priority-${task.priority}`, done && 'is-done', overdue && 'is-overdue')}
+      class={cx('calendar-chip', `priority-${task.priority}`, done && 'is-done', overdue && 'is-overdue', colorClass(task))}
       data-task-id={task.id}
       draggable="true"
       onDragStart={(e) => {

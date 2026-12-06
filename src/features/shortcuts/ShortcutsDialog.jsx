@@ -26,6 +26,7 @@ const GROUPS = [
       { keys: [['Space']], label: 'チェックボックスで完了／未完了を切り替え' },
       { keys: [['Delete']], label: '削除（確認あり）' },
       { keys: [['Shift', '←'], ['Shift', '→']], label: 'カンバンで左右の列へ移動' },
+      { keys: [['Shift', '↑'], ['Shift', '↓']], label: '今日のタスクの順番を入れ替え（やる順。その日だけ有効）' },
     ],
   },
   {

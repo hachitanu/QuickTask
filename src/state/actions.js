@@ -12,8 +12,9 @@ import { createTaskRepository, TaskNotFoundError } from '../data/taskRepository.
 import { createMetaRepository } from '../data/metaRepository.js';
 import { createSync } from '../data/sync.js';
 import { FileSaveError, saveTextFile } from '../data/files.js';
-import { applyPatch, createTask, TaskValidationError, validateTask } from '../domain/task.js';
+import { applyPatch, createTask, normalizeColorLabels, TaskValidationError, validateTask } from '../domain/task.js';
 import { backupFileName, createBackup, sameTask, serializeBackup } from '../domain/backup.js';
+import { isValidTodayOrder } from '../domain/selectors.js';
 import { todayKey } from '../domain/dates.js';
 import { newId } from '../domain/id.js';
 
@@ -40,14 +41,14 @@ export async function initApp() {
     });
     repo = createTaskRepository(db);
     metaRepo = createMetaRepository(db);
-    const [stored, lastExportAt] = await Promise.all([repo.getAll(), metaRepo.get('lastExportAt').catch(() => null)]);
+    const [stored, meta] = await Promise.all([repo.getAll(), readMeta().catch(() => null)]);
     const tasks = stored.filter(isValid);
     const invalid = stored.length - tasks.length;
     setState((s) => ({
       phase: 'ready',
       tasks,
       storage: { ...s.storage, invalidCount: invalid },
-      backup: { lastExportAt: typeof lastExportAt === 'string' ? lastExportAt : null },
+      ...(meta ?? {}),
     }));
     if (invalid > 0) {
       showToast({ kind: 'error', message: `${invalid}件のデータが不正な形式のため表示していません`, detail: 'データは削除していません。' });
@@ -156,8 +157,16 @@ export function resolveConfirm(result) {
 
 export const isModalOpen = () => {
   const s = getState();
-  return !!(s.detailTaskId || s.confirm || s.desktopGuideOpen || s.shortcutsOpen || s.dataManagerOpen);
+  return !!(s.detailTaskId || s.confirm || s.desktopGuideOpen || s.shortcutsOpen || s.dataManagerOpen || s.colorLabelsOpen);
 };
+
+export function openColorLabels() {
+  setState({ colorLabelsOpen: true });
+}
+
+export function closeColorLabels() {
+  setState({ colorLabelsOpen: false });
+}
 
 export function openDataManager() {
   setState({ dataManagerOpen: true });
@@ -393,11 +402,87 @@ async function reloadAllTasks() {
   if (invalid !== getState().storage.invalidCount) setState((s) => ({ storage: { ...s.storage, invalidCount: invalid } }));
 }
 
+/** meta ストアの記録・設定を読み、画面の状態の形にする（不正な値は既定値として扱う） */
+async function readMeta() {
+  const [lastExportAt, colorLabels, todayOrder] = await Promise.all([
+    metaRepo.get('lastExportAt'),
+    metaRepo.get('colorLabels'),
+    metaRepo.get('todayOrder'),
+  ]);
+  return {
+    backup: { lastExportAt: typeof lastExportAt === 'string' ? lastExportAt : null },
+    colorLabels: normalizeColorLabels(colorLabels),
+    todayOrder: isValidTodayOrder(todayOrder) ? { date: todayOrder.date, ids: [...todayOrder.ids] } : null,
+  };
+}
+
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 async function reloadMeta() {
   if (!metaRepo) return;
-  const lastExportAt = await metaRepo.get('lastExportAt');
-  const value = typeof lastExportAt === 'string' ? lastExportAt : null;
-  if (value !== getState().backup.lastExportAt) setState({ backup: { lastExportAt: value } });
+  const meta = await readMeta();
+  const s = getState();
+  const patch = {};
+  if (meta.backup.lastExportAt !== s.backup.lastExportAt) patch.backup = meta.backup;
+  if (!sameJson(meta.colorLabels, s.colorLabels)) patch.colorLabels = meta.colorLabels;
+  if (!sameJson(meta.todayOrder, s.todayOrder)) patch.todayOrder = meta.todayOrder;
+  if (Object.keys(patch).length) setState(patch);
+}
+
+// ---------------------------------------------------------------------------
+// 色の名前・今日のやる順（meta ストア。保存してから画面に反映し、ほかのタブにも知らせる）
+// ---------------------------------------------------------------------------
+
+/** meta ストアへの書き込み。失敗時は通知して false */
+async function writeMeta(key, value) {
+  if (!metaRepo) {
+    reportWriteError(new StorageError('write'));
+    return false;
+  }
+  pendingWrites++;
+  try {
+    await metaRepo.set(key, value);
+    return true;
+  } catch (error) {
+    reportWriteError(error);
+    return false;
+  } finally {
+    pendingWrites--;
+  }
+}
+
+/**
+ * 色の名前を保存する（全タスク共通）。
+ * @param {Record<string, string>} input 色ごとの名前（空欄は名前なし）
+ * @returns {Promise<boolean>}
+ */
+export async function saveColorLabels(input) {
+  const labels = normalizeColorLabels(input);
+  if (!(await writeMeta('colorLabels', labels))) return false;
+  setState({ colorLabels: labels });
+  sync.post({ type: 'meta' });
+  return true;
+}
+
+/**
+ * 今日のやる順を保存する（その日だけ有効。決定 Q13）。ids: 今日のタスクの ID を並べたもの
+ * @returns {Promise<boolean>}
+ */
+export async function saveTodayOrder(ids) {
+  const order = { date: getState().today, ids: [...ids] };
+  if (!isValidTodayOrder(order)) return false;
+  if (!(await writeMeta('todayOrder', order))) return false;
+  setState({ todayOrder: order });
+  sync.post({ type: 'meta' });
+  return true;
+}
+
+/** 今日のやる順をやめて、自動の並びに戻す */
+export async function resetTodayOrder() {
+  if (!(await writeMeta('todayOrder', null))) return false;
+  setState({ todayOrder: null });
+  sync.post({ type: 'meta' });
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -421,9 +506,9 @@ export async function exportBackup({ suffix = '', quiet = false } = {}) {
   }
   let built = null;
   const buildText = async () => {
-    const stored = await repo.getAll();
+    const [stored, colorLabels] = await Promise.all([repo.getAll(), metaRepo.get('colorLabels')]);
     const tasks = stored.filter(isValid);
-    const backup = createBackup(tasks, { appVersion: __APP_VERSION__, now: nowIso() });
+    const backup = createBackup(tasks, { appVersion: __APP_VERSION__, now: nowIso(), colorLabels });
     built = { count: tasks.length, skipped: stored.length - tasks.length, exportedAt: backup.exportedAt };
     return serializeBackup(backup);
   };
@@ -464,10 +549,11 @@ export async function exportBackup({ suffix = '', quiet = false } = {}) {
 /**
  * バックアップを取り込む（FR-BK-06〜09）。1 トランザクションで行い、失敗した場合は何も変更しない。
  * 上書きで backupFirst が true の場合は、先に現在のデータをエクスポートする（失敗したら取り込まない）。
- * @param {{mode: 'merge'|'replace', tasks: object[], backupFirst?: boolean}} options tasks は parseBackup で検証済みのもの
+ * @param {{mode: 'merge'|'replace', tasks: object[], colorLabels?: object|null, backupFirst?: boolean}} options
+ *   tasks・colorLabels は parseBackup で検証済みのもの（colorLabels はファイルにない場合 null）
  * @returns {Promise<object|null>} 取り込み結果（失敗時は null。通知済み）
  */
-export async function importBackup({ mode, tasks, backupFirst = false }) {
+export async function importBackup({ mode, tasks, colorLabels = null, backupFirst = false }) {
   if (!repo) {
     showToast({ kind: 'error', message: '取り込みに失敗しました', detail: 'データベースに接続していません。' });
     return null;
@@ -506,7 +592,7 @@ export async function importBackup({ mode, tasks, backupFirst = false }) {
   pendingWrites++;
   let result;
   try {
-    result = await repo.importTasks(mode, tasks);
+    result = await repo.importTasks(mode, tasks, colorLabels);
   } catch (error) {
     const quota = error instanceof StorageError && error.kind === 'quota';
     showToast({
@@ -519,7 +605,9 @@ export async function importBackup({ mode, tasks, backupFirst = false }) {
     pendingWrites--;
   }
 
+  setState({ colorLabels: result.colorLabels });
   sync.post({ type: 'reset' });
+  sync.post({ type: 'meta' });
   try {
     await reloadAllTasks();
   } catch {

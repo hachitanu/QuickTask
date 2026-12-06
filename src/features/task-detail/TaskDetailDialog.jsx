@@ -4,13 +4,15 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
-import { closeDetail, confirmDelete, deleteTask, toggleComplete, updateTask } from '../../state/actions.js';
-import { LIMITS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, cleanCategory, cleanTitle } from '../../domain/task.js';
+import { closeDetail, confirmDelete, deleteTask, openColorLabels, toggleComplete, updateTask } from '../../state/actions.js';
+import {
+  LIMITS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, TASK_COLORS, cleanCategory, cleanTitle, colorLabel,
+} from '../../domain/task.js';
 import { selectCategories } from '../../domain/selectors.js';
 import { MAX_DATE_KEY, MIN_DATE_KEY, addDays, formatDateTime, isValidDateKey, startOfNextWeek } from '../../domain/dates.js';
 import { Dialog } from '../../components/Dialog.jsx';
 import { Icon } from '../../components/Icon.jsx';
-import { Checkbox, cx } from '../../components/TaskParts.jsx';
+import { Checkbox, ColorDot, cx } from '../../components/TaskParts.jsx';
 import { isImeComposing } from '../quick-add/QuickAdd.jsx';
 
 const DESCRIPTION_DEBOUNCE_MS = 400;
@@ -58,10 +60,11 @@ function DetailContent({ task, flushRef, onClose }) {
   const descriptionTimer = useRef(0);
   const titleInput = useRef(null);
 
-  // 開いた直後はタスク名の先頭を見せる（入力欄に収まらない長いタスク名は、そのままだと末尾が表示される）
+  // 開いた直後はタスク名の先頭を見せる（入力欄に収まらない長いタスク名は、そのままだと末尾が表示される）。
+  // 開いてすぐに入力・全選択された場合は、その操作を優先して何もしない（カーソルを動かすと入力位置がずれるため）
   useEffect(() => {
     const el = titleInput.current;
-    if (el && document.activeElement === el) {
+    if (el && document.activeElement === el && el.value === task.title && el.selectionStart === el.selectionEnd) {
       el.setSelectionRange(0, 0);
       el.scrollLeft = 0;
     }
@@ -245,6 +248,7 @@ function DetailContent({ task, flushRef, onClose }) {
             options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
             onChange={(priority) => save({ priority })}
           />
+          <ColorField value={task.color} onChange={(color) => save({ color })} />
           <DateField id="detail-scheduled" label="予定日" value={task.scheduledDate} today={today} onChange={(v) => save({ scheduledDate: v })} />
           <DateField id="detail-due" label="期限" value={task.dueDate} today={today} onChange={(v) => save({ dueDate: v })} />
           {dateWarning && (
@@ -306,6 +310,37 @@ function Segmented({ name, label, value, options, onChange }) {
             <span>{o.label}</span>
           </label>
         ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** 色の選択（決定 Q12）。なし＋8 色のラジオボタン。色の名前は「色の名前を設定」で付ける */
+function ColorField({ value, onChange }) {
+  const labels = useAppState((s) => s.colorLabels);
+  const options = [null, ...TASK_COLORS];
+  const name = (c) => (c ? colorLabel(c, labels) : '色なし');
+  return (
+    <fieldset class="field color-field">
+      <legend class="field-label">色</legend>
+      <div class="color-options">
+        {options.map((c) => (
+          <label key={c ?? 'none'} class={cx('color-option', c ? `color-${c}` : 'is-none')} title={name(c)}>
+            <input type="radio" name="detail-color" value={c ?? ''} checked={(value ?? null) === c} aria-label={name(c)} onChange={() => onChange(c)} />
+            <span class="color-swatch" aria-hidden="true">
+              {c === null && <Icon name="x" size={12} />}
+            </span>
+          </label>
+        ))}
+      </div>
+      <div class="color-field-foot">
+        <span class="color-current">
+          {value && <ColorDot color={value} />}
+          {name(value)}
+        </span>
+        <button type="button" class="btn btn-ghost btn-xs color-labels-open" onClick={openColorLabels}>
+          色の名前を設定
+        </button>
       </div>
     </fieldset>
   );

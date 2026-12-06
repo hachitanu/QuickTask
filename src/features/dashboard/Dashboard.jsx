@@ -8,6 +8,7 @@ import { addDays, formatLongDate, formatShortDate } from '../../domain/dates.js'
 import { EmptyState, TaskList, cx } from '../../components/TaskParts.jsx';
 import { CollapsibleTaskList, GroupLabel, PanelHeader } from '../../components/Groups.jsx';
 import { Icon } from '../../components/Icon.jsx';
+import { TodayTaskList } from '../../components/TodayList.jsx';
 
 const WEEK_VISIBLE_LIMIT = 8;
 const TODAY_VISIBLE_LIMIT = 20;
@@ -74,20 +75,7 @@ function TodayPanel({ data, today }) {
           </EmptyState>
         )
       ) : (
-        <>
-          {data.overdue.length > 0 && (
-            <div class="task-group">
-              <GroupLabel tone="danger" count={data.overdue.length}>期限超過</GroupLabel>
-              <CollapsibleTaskList tasks={data.overdue} today={today} limit={TODAY_VISIBLE_LIMIT} />
-            </div>
-          )}
-          {data.today.length > 0 && (
-            <div class="task-group">
-              {data.overdue.length > 0 && <GroupLabel count={data.today.length}>今日</GroupLabel>}
-              <CollapsibleTaskList tasks={data.today} today={today} limit={TODAY_VISIBLE_LIMIT} />
-            </div>
-          )}
-        </>
+        <TodayTaskList overdue={data.overdue} todayTasks={data.today} today={today} limit={TODAY_VISIBLE_LIMIT} />
       )}
       {data.doneToday.length > 0 && (
         <div class="task-group is-done-group">

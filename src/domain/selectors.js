@@ -1,6 +1,6 @@
 // 日付による分類・集計・並び順（REQUIREMENTS.md §3 の判定ルールをここに集約する）
 
-import { diffDays, endOfWeek, formatShortDate, isoToDateKey, startOfWeek } from './dates.js';
+import { diffDays, endOfWeek, formatShortDate, isValidDateKey, isoToDateKey, startOfWeek } from './dates.js';
 import { PRIORITY_RANK } from './task.js';
 
 /** 基準日: 予定日と期限のうち早い方（どちらもなければ null） */
@@ -151,4 +151,63 @@ export function countInbox(tasks) {
   let n = 0;
   for (const t of tasks) if (t.status === 'inbox') n++;
   return n;
+}
+
+// ---------------------------------------------------------------------------
+// 今日のやる順（2026-12-05 追加、決定 Q13）
+// 今日のタスク（期限超過＋今日）は、ドラッグか Shift+↑/↓ で手動で並べ替えられる。
+// 並べた順番は「その日だけ」有効で、翌日は自動の並び（期限超過 → 優先度 → …）に戻る。
+// 保存する形: { date: 'YYYY-MM-DD', ids: [タスクの ID, …] }（meta ストアの todayOrder。バックアップには含めない）
+// ---------------------------------------------------------------------------
+
+export const MAX_TODAY_ORDER = 1000;
+
+export function isValidTodayOrder(order) {
+  return (
+    !!order &&
+    typeof order === 'object' &&
+    isValidDateKey(order.date) &&
+    Array.isArray(order.ids) &&
+    order.ids.length <= MAX_TODAY_ORDER &&
+    order.ids.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 64)
+  );
+}
+
+/**
+ * 今日のタスクを、その日に手動で並べた順にする。手動の順番がない（別の日のもの、並べたタスクがもう今日の一覧にない）場合は null。
+ * 並べたあとで今日に入ったタスクは、自動の並び順のまま末尾に加える。
+ * @param {object[]} autoList 自動の並び順の今日のタスク（期限超過 → 今日）
+ * @param {{date: string, ids: string[]}|null} order
+ * @param {string} today
+ * @returns {object[]|null}
+ */
+export function applyTodayOrder(autoList, order, today) {
+  if (!order || order.date !== today) return null;
+  const rest = new Map(autoList.map((t) => [t.id, t]));
+  const ordered = [];
+  for (const id of order.ids) {
+    const task = rest.get(id);
+    if (task) {
+      ordered.push(task);
+      rest.delete(id);
+    }
+  }
+  if (ordered.length === 0) return null;
+  for (const task of autoList) if (rest.has(task.id)) ordered.push(task);
+  return ordered;
+}
+
+/**
+ * 並びの中で 1 件を移した新しい ID の並びを返す（変わらなければ null）。
+ * @param {string[]} ids 今の並び
+ * @param {string} id 移すタスク
+ * @param {number} toIndex 移したあとの位置（0 始まり。範囲外は端にそろえる）
+ */
+export function moveInOrder(ids, id, toIndex) {
+  const from = ids.indexOf(id);
+  if (from === -1) return null;
+  const rest = ids.filter((x) => x !== id);
+  const to = Math.max(0, Math.min(rest.length, toIndex));
+  if (to === from) return null;
+  return [...rest.slice(0, to), id, ...rest.slice(to)];
 }

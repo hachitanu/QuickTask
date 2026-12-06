@@ -12,16 +12,24 @@ export const PRIORITIES = ['high', 'medium', 'low'];
 export const PRIORITY_LABELS = { high: '高', medium: '中', low: '低' };
 export const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 
-export const LIMITS = { title: 200, description: 10_000, category: 50 };
+/**
+ * タスクの色（2026-12-05 追加、決定 Q12）。null は色なし。
+ * 色には利用者が名前（例: 「案件」「社内」）を付けられる（全タスク共通。colorLabels）。
+ */
+export const TASK_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+/** 名前を付けていない色の呼び方 */
+export const COLOR_NAMES = { red: '赤', orange: 'オレンジ', yellow: '黄', green: '緑', teal: '青緑', blue: '青', purple: '紫', pink: 'ピンク' };
+
+export const LIMITS = { title: 200, description: 10_000, category: 50, colorLabel: 20 };
 
 /** 保存・エクスポートの対象となる項目（これ以外は保存しない） */
 export const TASK_FIELDS = [
-  'id', 'title', 'description', 'status', 'priority', 'category',
+  'id', 'title', 'description', 'status', 'priority', 'category', 'color',
   'scheduledDate', 'dueDate', 'createdAt', 'updatedAt', 'completedAt',
 ];
 
 /** 利用者が編集できる項目 */
-export const EDITABLE_FIELDS = ['title', 'description', 'status', 'priority', 'category', 'scheduledDate', 'dueDate'];
+export const EDITABLE_FIELDS = ['title', 'description', 'status', 'priority', 'category', 'color', 'scheduledDate', 'dueDate'];
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
@@ -76,6 +84,8 @@ export function validateTask(task) {
     else if (charLength(task.category) > LIMITS.category) fail('category', `カテゴリが ${LIMITS.category} 文字を超えています`);
   }
 
+  if (task.color !== null && !TASK_COLORS.includes(task.color)) fail('color', `不明な色です（${JSON.stringify(task.color) ?? 'ありません'}）`);
+
   for (const field of ['scheduledDate', 'dueDate']) {
     const v = task[field];
     if (v !== null && !isValidDateKey(v)) fail(field, `日付が不正です（${JSON.stringify(v)}）`);
@@ -122,7 +132,7 @@ function cleanDescription(value) {
 
 /**
  * 新しいタスクを作る。タスク名以外は省略可能。
- * @param {object} input { title, description?, status?, priority?, category?, scheduledDate?, dueDate? }
+ * @param {object} input { title, description?, status?, priority?, category?, color?, scheduledDate?, dueDate? }
  * @param {{id: string, now: string}} ctx
  */
 export function createTask(input, { id, now }) {
@@ -134,6 +144,7 @@ export function createTask(input, { id, now }) {
     status,
     priority: input.priority ?? 'medium',
     category: cleanCategory(input.category),
+    color: input.color ?? null,
     scheduledDate: input.scheduledDate ?? null,
     dueDate: input.dueDate ?? null,
     createdAt: now,
@@ -156,6 +167,7 @@ export function applyPatch(task, patch, now) {
   if ('status' in patch) next.status = patch.status;
   if ('priority' in patch) next.priority = patch.priority;
   if ('category' in patch) next.category = cleanCategory(patch.category);
+  if ('color' in patch) next.color = patch.color || null;
   if ('scheduledDate' in patch) next.scheduledDate = patch.scheduledDate || null;
   if ('dueDate' in patch) next.dueDate = patch.dueDate || null;
 
@@ -167,3 +179,40 @@ export function applyPatch(task, patch, now) {
   next.updatedAt = Date.parse(now) >= Date.parse(task.createdAt) ? now : task.createdAt;
   return assertValid(next);
 }
+
+// ---------------------------------------------------------------------------
+// 色の名前（全タスク共通。meta ストアの colorLabels とバックアップに保存する）
+// ---------------------------------------------------------------------------
+
+/** 色の名前の整形: 改行を空白に置換し、前後の空白を除去 */
+export const cleanColorLabel = (value) => String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+
+/**
+ * 色の名前の一覧を検証する（{ red: '案件', blue: '社内' } の形。名前のない色は含めない）。
+ * @returns {{field: string, message: string}[]}
+ */
+export function validateColorLabels(labels) {
+  if (!labels || typeof labels !== 'object' || Array.isArray(labels)) return [{ field: 'colorLabels', message: '色の名前の形式ではありません' }];
+  const errors = [];
+  for (const [key, value] of Object.entries(labels)) {
+    const field = `colorLabels.${key}`;
+    if (!TASK_COLORS.includes(key)) errors.push({ field, message: '不明な色です' });
+    else if (typeof value !== 'string') errors.push({ field, message: '名前が文字列ではありません' });
+    else if (value === '' || value !== cleanColorLabel(value)) errors.push({ field, message: '名前の形式が不正です（空、前後に空白、または改行）' });
+    else if (charLength(value) > LIMITS.colorLabel) errors.push({ field, message: `名前が ${LIMITS.colorLabel} 文字を超えています` });
+  }
+  return errors;
+}
+
+/** 入力された名前から保存する形を作る（空欄の色は名前なし。色の並び順にそろえる） */
+export function normalizeColorLabels(input) {
+  const out = {};
+  for (const color of TASK_COLORS) {
+    const label = cleanColorLabel(input?.[color]);
+    if (label) out[color] = [...label].slice(0, LIMITS.colorLabel).join('');
+  }
+  return out;
+}
+
+/** 色の表示名: 名前があれば名前、なければ「赤」など */
+export const colorLabel = (color, labels) => labels?.[color] || COLOR_NAMES[color] || '';

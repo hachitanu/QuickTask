@@ -1,7 +1,7 @@
 // IndexedDB の接続・スキーマ移行・エラー分類
 
 export const DB_NAME = 'quicktask';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 /**
  * スキーマ移行。キーは移行後のバージョン番号。
@@ -15,6 +15,16 @@ const MIGRATIONS = {
     tasks.createIndex('scheduledDate', 'scheduledDate');
     tasks.createIndex('updatedAt', 'updatedAt');
     db.createObjectStore('meta', { keyPath: 'key' });
+  },
+  /** 2026-12-05: タスクに色（color）を追加。これまでのタスクは「色なし」にする（更新日時は変えない） */
+  2(_db, tx) {
+    const request = tx.objectStore('tasks').openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (cursor.value && typeof cursor.value === 'object' && !('color' in cursor.value)) cursor.update({ ...cursor.value, color: null });
+      cursor.continue();
+    };
   },
 };
 
@@ -103,8 +113,8 @@ export function openDatabase({ onVersionChange, timeoutMs = 10_000 } = {}) {
  * 書き込みを出したら commit() で即座に確定させる（自動確定を待つ間にページが閉じられて失われるのを防ぐ）。
  * トランザクションの完了（oncomplete）を待ってから resolve する。中断した場合は何も変更されない。
  * @param {IDBDatabase} db
- * @param {string} storeName
- * @param {(store: IDBObjectStore, fail: (error: Error) => void, commit: () => void) => void} work
+ * @param {string|string[]} storeName 複数のストアを 1 つのトランザクションで書く場合は配列（work には先頭のストアと tx を渡す）
+ * @param {(store: IDBObjectStore, fail: (error: Error) => void, commit: () => void, tx: IDBTransaction) => void} work
  * @param {(error: unknown) => Error} [passThrough] work から投げられた例外のうち、分類せずにそのまま返すもの
  */
 export function writeTransaction(db, storeName, work, passThrough = () => null) {
@@ -136,7 +146,7 @@ export function writeTransaction(db, storeName, work, passThrough = () => null) 
     tx.onerror = (event) => event.preventDefault?.(); // onabort でまとめて処理する
     tx.onabort = () => reject(failure ?? classifyWriteError(tx.error));
     try {
-      work(tx.objectStore(storeName), fail, commit);
+      work(tx.objectStore(Array.isArray(storeName) ? storeName[0] : storeName), fail, commit, tx);
     } catch (error) {
       fail(passThrough(error) ?? classifyWriteError(error));
     }

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTask, applyPatch, validateTask, TaskValidationError, LIMITS } from '../../src/domain/task.js';
+import {
+  createTask, applyPatch, validateTask, TaskValidationError, LIMITS, TASK_COLORS, colorLabel, normalizeColorLabels, validateColorLabels,
+} from '../../src/domain/task.js';
 import { newId } from '../../src/domain/id.js';
 
 const NOW = '2026-12-03T01:00:00.000Z';
@@ -11,7 +13,7 @@ test('createTask: タスク名だけで作成でき、既定値が入る', () =>
   const t = createTask({ title: '  見積書の修正  ' }, ctx);
   assert.deepEqual(t, {
     id: 'task-1', title: '見積書の修正', description: '', status: 'inbox', priority: 'medium',
-    category: null, scheduledDate: null, dueDate: null, createdAt: NOW, updatedAt: NOW, completedAt: null,
+    category: null, color: null, scheduledDate: null, dueDate: null, createdAt: NOW, updatedAt: NOW, completedAt: null,
   });
 });
 
@@ -96,4 +98,30 @@ test('newId: randomUUID がない環境（http 配置）でも UUID v4 を生成
   const id = newId(fake);
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.match(newId(), /^[0-9a-f-]{36}$/);
+});
+
+test('色: なし（null）か 8 色のどれか。変更でき、なしに戻せる', () => {
+  assert.equal(TASK_COLORS.length, 8);
+  const t = createTask({ title: 'A', color: 'blue' }, ctx);
+  assert.equal(t.color, 'blue');
+  assert.throws(() => createTask({ title: 'A', color: 'gold' }, ctx), /不明な色です/);
+  assert.deepEqual(validateTask({ ...t, color: undefined }).map((e) => e.field), ['color'], '色の項目がないものは不正（移行で null にする）');
+  const red = applyPatch(t, { color: 'red' }, LATER);
+  assert.equal(red.color, 'red');
+  assert.equal(red.updatedAt, LATER);
+  assert.equal(applyPatch(red, { color: 'red' }, LATER), red, '同じ色なら変更なし');
+  assert.equal(applyPatch(red, { color: null }, LATER).color, null);
+  assert.equal(applyPatch(red, { color: '' }, LATER).color, null);
+});
+
+test('色の名前: 整形・検証・表示名', () => {
+  assert.deepEqual(normalizeColorLabels({ blue: ' 社内 ', red: '案件\nA社', green: '', gold: 'x', pink: 'あ'.repeat(25) }), {
+    red: '案件 A社', blue: '社内', pink: 'あ'.repeat(20),
+  });
+  assert.deepEqual(normalizeColorLabels(null), {});
+  assert.deepEqual(validateColorLabels({ red: '案件', blue: '社内' }), []);
+  assert.equal(validateColorLabels({ red: '😀'.repeat(20) }).length, 0, '絵文字は 1 文字として数える');
+  assert.equal(validateColorLabels([]).length, 1);
+  assert.equal(colorLabel('red', { red: '案件' }), '案件');
+  assert.equal(colorLabel('blue', { red: '案件' }), '青', '名前がなければ色の名前');
 });

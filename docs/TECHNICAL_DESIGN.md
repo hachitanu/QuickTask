@@ -202,6 +202,7 @@ node tools/verify/verify-env.mjs --channel msedge   # Windows：インストー�
   status: "inbox",
   priority: "medium",
   category: null,                             // string(1〜50) | null
+  color: null,                                // 'red'|'orange'|'yellow'|'green'|'teal'|'blue'|'purple'|'pink' | null（2026-12-05 追加）
   scheduledDate: null,                        // "YYYY-MM-DD" | null（ローカル日付）
   dueDate: "2026-12-05",                      // "YYYY-MM-DD" | null（ローカル日付）
   createdAt: "2026-12-03T01:23:45.678Z",      // ISO 8601（UTC）
@@ -219,19 +220,20 @@ node tools/verify/verify-env.mjs --channel msedge   # Windows：インストー�
   - `updatedAt >= createdAt`
   - `title.trim()` が空でない
   - 日付文字列は実在する日付（2026-02-30 などは不可）
-- 並び順はデータに持たず、表示時に自動算出（手動並べ替えは将来候補。追加時は `sortKey` 項目を足す）。
+- 並び順はデータに持たず、表示時に自動算出する。例外は「今日のやる順」（2026-12-05 追加、決定 Q13）で、タスクには持たせず `meta` の `todayOrder`（その日の日付と ID の並び）に保存する。その日だけ有効なので、タスクの項目にすると翌日に消す書き込みが全タスクに必要になるため。
+- 色の名前（決定 Q12）もタスクには持たせず、`meta` の `colorLabels` に 1 か所だけ保存する（名前を変えたときに全タスクを書き換えなくてよい）。
 
 ### 5.2 IndexedDB 構成
 
 | 項目 | 値 |
 |---|---|
 | DB 名 | `quicktask`（環境チェック用 `quicktask-envcheck` とは別） |
-| バージョン | 1 |
+| バージョン | 2（2026-12-05。1 → 2 でタスクに `color` を追加） |
 
 | ストア | keyPath | インデックス | 内容 |
 |---|---|---|---|
 | `tasks` | `id` | `status`、`dueDate`、`scheduledDate`、`updatedAt` | タスク本体 |
-| `meta` | `key` | — | `{ key: 'settings', value: { weekStartsOn: 1 } }`、`{ key: 'lastExportAt', value: ISO }`、`{ key: 'appVersion', value }` |
+| `meta` | `key` | — | `{ key: 'lastExportAt', value: ISO }`（最終バックアップ日時）、`{ key: 'colorLabels', value: { red: '案件', … } }`（色の名前。名前のない色は持たない）、`{ key: 'todayOrder', value: { date: 'YYYY-MM-DD', ids: [...] } \| null }`（今日のやる順）。読み込み時に検証し、不正な値は既定値（名前なし・自動の並び）として扱う |
 
 - 個人利用の件数（数百〜数千件）では、**起動時に全件をメモリに読み込み、絞り込みはメモリ上で行う**（5,000 件で約 20ms と計測済み）。インデックスは件数増加時の最適化と将来機能のために用意する。
 - `null` は IndexedDB のキーにならないため、日付未設定のタスクは日付インデックスに載らない（仕様どおりの挙動として扱う）。
@@ -254,19 +256,26 @@ node tools/verify/verify-env.mjs --channel msedge   # Windows：インストー�
 
 - `indexedDB.open('quicktask', N)` の `onupgradeneeded` で、`oldVersion` から順に移行処理を適用する（v1→v2→…）。
 - 項目追加は「既定値を補う」移行を書く。移行は1つのバージョン変更トランザクション内で行われるため、失敗時は旧状態のまま残る。
+- **v1 → v2（2026-12-05）**: 全タスクに `color: null` を補う（カーソルで 1 件ずつ。更新日時は変えない）。E2E で、版 1 のデータベースを作ってから新しい版で開き、内容がそのまま引き継がれることを確認した。
+  - 古い版の QuickTask のタブが開いたままのときに新しい版を開くと、古い版のタブは接続を閉じて「再読み込みしてください」と表示する（`versionchange`）。古い版の HTML で新しい版のデータを開くと「新しいバージョンの QuickTask で保存されたデータです」の画面になる（データは変えない。VersionError）。
 
 ### 5.5 バックアップファイル形式
 
 ```json
 {
   "format": "quicktask-backup",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "appVersion": "1.0.0",
   "exportedAt": "2026-12-03T09:00:00.000Z",
   "taskCount": 2,
-  "tasks": [ { "id": "…", "title": "…", "...": "…" } ]
+  "colorLabels": { "red": "案件", "blue": "社内" },
+  "tasks": [ { "id": "…", "title": "…", "color": "red", "...": "…" } ]
 }
 ```
+
+- **データ形式の版**: 1 = 最初の形式、2 = 2026-12-05（タスクの `color` と `colorLabels` を追加）。形式 1 のファイルは「色なし・色の名前なし」として取り込める。形式 2 のファイルは古い版の QuickTask では取り込めない（「新しいバージョンの QuickTask で作られたファイル」と表示して何もしない）。
+- 色の名前の取り込み: 上書き（置換）はファイルの名前にする。追加（マージ）は今の名前を残し、名前のない色だけファイルの名前を使う。ファイルに色の名前がない（形式 1）場合は今のまま。タスクと同じトランザクションで保存する。
+- 今日のやる順はその日だけの表示の設定なので、ファイルには含めない。
 
 - ファイル名: `quicktask-backup-YYYYMMDD-HHmm.json`（ローカル時刻）。上書き前の自動エクスポートは `…-before-import.json`
 - 文字コード UTF-8（BOM なし）、整形済み（人が読める形）。タスクは作成日時順（毎回同じ順になり、差分を比べやすい）
@@ -286,7 +295,7 @@ node tools/verify/verify-env.mjs --channel msedge   # Windows：インストー�
   └─ ① サイズ確認（20MB 以下、0 バイトは不可）
   └─ ①' 文字コード: UTF-8 として厳密に読む（`TextDecoder(..., {fatal: true})`。Shift_JIS 等は文字化けしたまま取り込まず失敗にする）。BOM は除く
   └─ ② JSON 解析（失敗 → 「JSON として読めません」）
-  └─ ③ 全体構造の検証: format / schemaVersion（アプリ対応版以下）/ tasks が配列 / taskCount 一致
+  └─ ③ 全体構造の検証: format / schemaVersion（アプリ対応版以下）/ tasks が配列 / taskCount 一致 / colorLabels（ある場合。既知の色・1〜20 文字）
   └─ ④ 各タスクの検証: 必須項目・型・列挙値・文字数・日付の実在性・不変条件・ID 重複
         └─ 1件でも不正 → 取り込まない。「tasks[3].dueDate: 実在しない日付です（2026-02-30）」形式で最大20件表示
   └─ ⑤ 既知の項目だけをコピー（未知の項目は除去）

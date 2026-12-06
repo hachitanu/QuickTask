@@ -302,3 +302,45 @@
     min-height: 92px;
   }
 }
+
+/* タスクの色（決定 Q12）: チップを色で塗り分け、左端に帯を付ける（期限超過は赤字と ⚠ のまま） */
+.calendar-chip.has-color .calendar-chip-main {
+  background: color-mix(in srgb, var(--task-color) 16%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--task-color);
+}
+
+.calendar-chip.has-color .calendar-chip-main:hover {
+  background: color-mix(in srgb, var(--task-color) 26%, var(--surface));
+}
+
+.calendar-chip.has-color.is-done .calendar-chip-main {
+  background: transparent;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--task-color) 45%, transparent);
+}
+
+/* 色の凡例 */
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: -6px 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.calendar-legend-title {
+  color: var(--text-subtle);
+  font-weight: 700;
+}
+
+.calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_REPORTED_ERRORS, backupFileName, backupStatus, countByStatus,
-  createBackup, describeProblem, parseBackup, planMerge, sameTask, serializeBackup,
+  createBackup, describeProblem, mergeColorLabels, parseBackup, planMerge, sameTask, serializeBackup,
 } from '../../src/domain/backup.js';
 import { LIMITS, TASK_FIELDS } from '../../src/domain/task.js';
 import { parseSyncMessage } from '../../src/data/sync.js';
@@ -13,14 +13,14 @@ function task(overrides = {}) {
   seq++;
   const created = new Date(Date.UTC(2026, 10, 1, 0, 0, seq)).toISOString();
   return {
-    id: `t-${seq}`, title: `タスク${seq}`, description: '', status: 'todo', priority: 'medium', category: null,
+    id: `t-${seq}`, title: `タスク${seq}`, description: '', status: 'todo', priority: 'medium', category: null, color: null,
     scheduledDate: null, dueDate: null, createdAt: created, updatedAt: created, completedAt: null, ...overrides,
   };
 }
 
 const NOW = '2026-12-05T01:00:00.000Z';
 const fileOf = (tasks, overrides = {}) => ({
-  format: BACKUP_FORMAT, schemaVersion: 1, appVersion: '0.1.0', exportedAt: NOW, taskCount: tasks.length, tasks, ...overrides,
+  format: BACKUP_FORMAT, schemaVersion: 2, appVersion: '0.1.0', exportedAt: NOW, taskCount: tasks.length, tasks, ...overrides,
 });
 const parse = (data) => parseBackup(typeof data === 'string' ? data : JSON.stringify(data));
 
@@ -89,7 +89,7 @@ test('parseBackup: 空・JSON でない・形式が違うファイルは取り�
 });
 
 test('parseBackup: データ形式のバージョン', () => {
-  const newer = parse(fileOf([task()], { schemaVersion: 2 }));
+  const newer = parse(fileOf([task()], { schemaVersion: 3 }));
   assert.equal(newer.ok, false);
   assert.match(newer.problems[0].message, /新しいバージョンの QuickTask/);
   for (const v of [0, -1, 1.5, '1', null, undefined]) {
@@ -291,4 +291,62 @@ test('parseSyncMessage: 正しい形のメッセージだけを受け付ける',
   ]) {
     assert.equal(parseSyncMessage(bad), null, JSON.stringify(bad)?.slice(0, 60));
   }
+});
+
+// ---------------------------------------------------------------------------
+// タスクの色・色の名前（2026-12-05 追加、データ形式 2）
+// ---------------------------------------------------------------------------
+
+test('データ形式 2: 色と色の名前を書き出し、読み戻せる', () => {
+  const tasks = [task({ color: 'red' }), task({ color: 'blue', status: 'inbox' }), task()];
+  const backup = createBackup(tasks, { appVersion: '0.2.0', now: NOW, colorLabels: { blue: '社内', red: '案件', bogus: 'x', pink: '  ' } });
+  assert.equal(backup.schemaVersion, 2);
+  assert.deepEqual(backup.colorLabels, { red: '案件', blue: '社内' }, '既知の色の名前だけを、色の並び順で');
+  const result = parseBackup(serializeBackup(backup));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.backup.tasks.map((t) => t.color), ['red', 'blue', null]);
+  assert.deepEqual(result.backup.colorLabels, { red: '案件', blue: '社内' });
+  assert.deepEqual(createBackup([], { appVersion: '0.2.0', now: NOW }).colorLabels, {}, '名前がなければ空');
+});
+
+test('データ形式 1 のファイル（色の項目がない）は、色なしとして取り込める。色の名前は「ファイルにない」扱い', () => {
+  const { color, ...v1task } = task({ title: '形式1のタスク' });
+  const result = parse(fileOf([v1task], { schemaVersion: 1 }));
+  assert.equal(result.ok, true);
+  assert.equal(result.backup.tasks[0].color, null);
+  assert.equal(result.backup.colorLabels, null);
+});
+
+test('データ形式 2 のファイルで、色がない・不明な色・不正な色の名前は取り込まない', () => {
+  const { color, ...noColor } = task();
+  const missing = parse(fileOf([noColor]));
+  assert.equal(missing.ok, false);
+  assert.deepEqual([missing.problems[0].field, missing.problems[0].message], ['color', '必須の項目がありません']);
+
+  const unknown = parse(fileOf([task({ color: 'gold' })]));
+  assert.equal(unknown.ok, false);
+  assert.match(describeProblem(unknown.problems[0]), /の色（color）: 不明な色です（"gold"）/);
+
+  for (const [labels, pattern] of [
+    [['案件'], /色の名前の形式ではありません/],
+    [{ gold: '案件' }, /不明な色です/],
+    [{ red: 1 }, /文字列ではありません/],
+    [{ red: ' 案件' }, /形式が不正です/],
+    [{ red: '' }, /形式が不正です/],
+    [{ red: 'あ'.repeat(21) }, /20 文字を超えています/],
+  ]) {
+    const result = parse(fileOf([task()], { colorLabels: labels }));
+    assert.equal(result.ok, false, JSON.stringify(labels));
+    assert.match(result.problems[0].message, pattern);
+  }
+});
+
+test('mergeColorLabels: 上書きはファイルの名前、追加は今の名前を残して空いている色だけ補う。ファイルにない場合は今のまま', () => {
+  const current = { red: '案件', blue: '社内' };
+  const file = { red: 'A社', green: '個人' };
+  assert.deepEqual(mergeColorLabels(current, file, 'replace'), { red: 'A社', green: '個人' });
+  assert.deepEqual(mergeColorLabels(current, file, 'merge'), { red: '案件', green: '個人', blue: '社内' });
+  assert.deepEqual(mergeColorLabels(current, null, 'replace'), current);
+  assert.deepEqual(mergeColorLabels(null, null, 'merge'), {});
+  assert.deepEqual(mergeColorLabels(null, {}, 'replace'), {});
 });

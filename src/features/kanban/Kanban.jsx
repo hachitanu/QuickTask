@@ -10,7 +10,7 @@ import { DONE_RECENT_DAYS, KANBAN_COLUMNS, adjacentStatus, selectKanban } from '
 import { STATUS_LABELS } from '../../domain/task.js';
 import { formatShortDate, isoToDateKey } from '../../domain/dates.js';
 import { isOverdue } from '../../domain/selectors.js';
-import { Checkbox, DateBadges, PriorityMark, cx, isDeleteKey } from '../../components/TaskParts.jsx';
+import { Checkbox, DateBadges, PriorityMark, cx, isDeleteKey, colorClass, useColorName } from '../../components/TaskParts.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { Menu } from '../../components/Menu.jsx';
 import { memo } from '../../components/memo.js';
@@ -181,6 +181,7 @@ export function Kanban() {
 const KanbanCard = memo(function KanbanCard({ task, today, flashing, dragging, onMove, onDragChange }) {
   const done = task.status === 'done';
   const overdue = isOverdue(task, today);
+  const colorName = useColorName(task);
 
   const menuItems = () => [
     { label: '詳細を開く', icon: 'edit', onSelect: () => openDetail(task.id) },
@@ -202,8 +203,9 @@ const KanbanCard = memo(function KanbanCard({ task, today, flashing, dragging, o
 
   return (
     <li
-      class={cx('kanban-card', overdue && 'is-overdue', done && 'is-done', dragging && 'is-dragging', flashing && 'is-flash')}
+      class={cx('kanban-card', overdue && 'is-overdue', done && 'is-done', dragging && 'is-dragging', flashing && 'is-flash', colorClass(task))}
       data-card-id={task.id}
+      title={colorName ? `色: ${colorName}` : undefined}
       draggable="true"
       onDragStart={(e) => {
         beginTaskDrag(e, task, 'kanban');
@@ -233,6 +235,7 @@ const KanbanCard = memo(function KanbanCard({ task, today, flashing, dragging, o
       />
       <button type="button" class="kanban-card-main" aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Delete" onClick={() => openDetail(task.id)}>
         <span class="kanban-card-title">{task.title}</span>
+        {colorName && <span class="visually-hidden">（色: {colorName}）</span>}
         <CardMeta task={task} today={today} done={done} />
       </button>
       <Menu label={`「${task.title}」の操作`} items={menuItems} />

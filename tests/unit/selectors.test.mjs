@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, baseDate, taskDateBadges, selectDashboard, compareOpenTasks, selectCategories } from '../../src/domain/selectors.js';
+import {
+  classify, baseDate, taskDateBadges, selectDashboard, compareOpenTasks, selectCategories, applyTodayOrder, isValidTodayOrder, moveInOrder,
+} from '../../src/domain/selectors.js';
 
 // 2026-12-03（木）を「今日」とする。今週 = 11/30(月)〜12/6(日)
 const TODAY = '2026-12-03';
@@ -113,4 +115,37 @@ test('selectDashboard: 日曜日は「今週の残り」がない', () => {
 
 test('selectCategories: 重複なし・並び替え済み', () => {
   assert.deepEqual(selectCategories([task({ category: 'B社' }), task({ category: 'A社' }), task({ category: 'B社' }), task()]), ['A社', 'B社']);
+});
+
+// ---------------------------------------------------------------------------
+// 今日のやる順（決定 Q13）
+// ---------------------------------------------------------------------------
+
+test('applyTodayOrder: その日の順番だけ使う。並べたあとで今日に入ったタスクは末尾、今日にないものは飛ばす', () => {
+  const [a, b, c, d] = [task(), task(), task(), task()];
+  const auto = [a, b, c, d];
+  assert.equal(applyTodayOrder(auto, null, '2026-12-03'), null, '順番がなければ自動の並び');
+  assert.equal(applyTodayOrder(auto, { date: '2026-12-02', ids: [d.id, a.id] }, '2026-12-03'), null, '前日の順番は使わない');
+  assert.deepEqual(
+    applyTodayOrder(auto, { date: '2026-12-03', ids: [c.id, 'deleted', a.id] }, '2026-12-03').map((t) => t.id),
+    [c.id, a.id, b.id, d.id],
+  );
+  assert.equal(applyTodayOrder(auto, { date: '2026-12-03', ids: ['gone'] }, '2026-12-03'), null, '並べたタスクがもう今日にない');
+});
+
+test('moveInOrder: 指定した位置へ移す。範囲外は端、変わらなければ null', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveInOrder(ids, 'c', 0), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(moveInOrder(ids, 'a', 3), ['b', 'c', 'd', 'a']);
+  assert.deepEqual(moveInOrder(ids, 'b', 99), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(moveInOrder(ids, 'b', -5), ['b', 'a', 'c', 'd']);
+  assert.equal(moveInOrder(ids, 'b', 1), null);
+  assert.equal(moveInOrder(ids, 'x', 0), null);
+});
+
+test('isValidTodayOrder: 保存されている順番の検証（不正なら使わない）', () => {
+  assert.equal(isValidTodayOrder({ date: '2026-12-03', ids: ['a'] }), true);
+  for (const bad of [null, [], { date: '2026-13-01', ids: [] }, { date: '2026-12-03' }, { date: '2026-12-03', ids: [1] }, { date: '2026-12-03', ids: [''] }]) {
+    assert.equal(isValidTodayOrder(bad), false, JSON.stringify(bad));
+  }
 });

@@ -311,8 +311,12 @@ test('サイドバー: Inbox の件数は追加すると弾み、押すとカン
   await page.keyboard.type('動かない');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.sidebar-stat .count-badge').textContent === '2');
-  const duration = await page.$eval('.sidebar-stat .count-badge', (el) => parseFloat(getComputedStyle(el).animationDuration));
-  assert.ok(duration < 0.001, `アニメーションの長さ ${duration}s`);
+  // 件数が変わるとバッジは作り直されるため、作り直しが終わってから計算済みの値を読む（読めるまで待つ）
+  await page.waitForFunction(
+    () => parseFloat(getComputedStyle(document.querySelector('.sidebar-stat .count-badge')).animationDuration) < 0.001,
+    null,
+    { timeout: 2000 },
+  );
   await assertClean(t, app, assert);
 });
 

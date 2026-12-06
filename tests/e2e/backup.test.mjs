@@ -69,8 +69,9 @@ test('エクスポート: 保存先を選ぶ画面で保存し、書き込みを
   assert.deepEqual(call.types[0].accept, { 'application/json': ['.json'] });
   const [file] = await pickerFiles(page);
   assert.equal(file.data.format, 'quicktask-backup');
-  assert.equal(file.data.schemaVersion, 1);
+  assert.equal(file.data.schemaVersion, 2);
   assert.equal(file.data.taskCount, 3);
+  assert.deepEqual(file.data.colorLabels, {}, '色の名前（データ形式 2 で追加）');
   assert.deepEqual(byId(file.data.tasks), byId(await readStoredTasks(page)), '保存されている内容と同じ');
   assert.match(await page.textContent('[data-testid="last-backup"]'), /2026\/12\/05 10:00（今日）/);
   assert.match(await page.textContent('[data-testid="sidebar-backup"]'), /最終バックアップ 今日/);
@@ -178,7 +179,7 @@ test('インポート: 不正なファイル一式はすべて取り込まず、
     ['大きすぎる（20MB 超）', { name: 'big.json', mimeType: 'application/json', buffer: Buffer.alloc(20 * 1024 * 1024 + 1, 0x20) }, /ファイルが大きすぎます/],
     ['配列だけのファイル', jsonFile('array.json', valid), /QuickTask のバックアップファイルではありません/],
     ['別のアプリの形式', jsonFile('other.json', backupOf(valid, { format: 'other-app' })), /format が "other-app"/],
-    ['新しいデータ形式', jsonFile('v2.json', backupOf(valid, { schemaVersion: 2 })), /新しいバージョンの QuickTask/],
+    ['新しいデータ形式', jsonFile('v3.json', backupOf(valid, { schemaVersion: 3 })), /新しいバージョンの QuickTask/],
     ['件数の不一致', jsonFile('count.json', backupOf(valid, { taskCount: 5 })), /taskCount は 5 件、実際は 3 件/],
     ['実在しない日付', jsonFile('date.json', withTask(0, { dueDate: '2026-02-30' })), /1件目「見積書の修正（A社）」の期限（dueDate）: 日付が不正です（"2026-02-30"）/],
     ['不明なステータス', jsonFile('status.json', withTask(2, { status: 'later' })), /3件目「週報提出」のステータス（status）: 不明なステータスです/],
@@ -223,7 +224,7 @@ test('インポート（追加・マージ）: 確認画面の見込みどおり
     { ...current[1], title: '定例資料（古い版）', updatedAt: '2026-12-02T00:00:00.000Z' }, // このPCの方が新しい → 変更なし
     { ...current[2] }, // 同じ → 変更なし
     makeTask({ id: 'n-1', title: '新規タスク', status: 'doing', scheduledDate: '2026-12-05' }), // 新規
-    { ...makeTask({ id: 'n-2', title: '未知の項目つき' }), color: 'red' }, // 新規（未知の項目は除く）
+    { ...makeTask({ id: 'n-2', title: '未知の項目つき' }), tags: ['red'] }, // 新規（未知の項目は除く）
   ];
   await openDataManager(page);
   await chooseFile(page, jsonFile('quicktask-backup-20261201-1800.json', backupOf(file)));
@@ -247,7 +248,7 @@ test('インポート（追加・マージ）: 確認画面の見込みどおり
   assert.equal(stored['a-1'].title, '見積書の修正（A社・第2版）');
   assert.equal(stored['a-2'].title, '定例資料（このPCで編集）', 'このPCの方が新しいので残る');
   assert.equal(stored['n-1'].status, 'doing');
-  assert.equal(stored['n-2'].color, undefined, '未知の項目は取り込まない');
+  assert.equal(stored['n-2'].tags, undefined, '未知の項目は取り込まない');
   // 画面にも反映
   assert.match(await page.textContent('.panel-today'), /見積書の修正（A社・第2版）/);
   assert.match(await page.textContent('.panel-today'), /新規タスク/);

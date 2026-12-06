@@ -44,6 +44,16 @@
   --status-doing: #2f6fdb;
   --status-doing-text: #1f5bc4;
 
+  /* タスクの色（決定 Q12）。白地で 3:1 以上。名前（テキスト）でも区別できるようにしている */
+  --tag-red: #d9363e;
+  --tag-orange: #e0590b;
+  --tag-yellow: #a87e00;
+  --tag-green: #2b9a48;
+  --tag-teal: #0b8a96;
+  --tag-blue: #2470d6;
+  --tag-purple: #7d4fe0;
+  --tag-pink: #d23f8a;
+
   /* 文字 */
   --font: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;

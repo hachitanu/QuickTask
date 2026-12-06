@@ -5,10 +5,15 @@
 // 取り込むのは既知の項目だけ（未知の項目は除く）。
 
 import { diffDays, isoToDateKey } from './dates.js';
-import { isValidIso, STATUSES, TASK_FIELDS, validateTask } from './task.js';
+import { isValidIso, normalizeColorLabels, STATUSES, TASK_COLORS, TASK_FIELDS, validateColorLabels, validateTask } from './task.js';
 
 export const BACKUP_FORMAT = 'quicktask-backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+/**
+ * データ形式の版。
+ * 1: 最初の形式
+ * 2: 2026-12-05。タスクの色（color）と色の名前（colorLabels）を追加。1 のファイルは「色なし」として取り込める
+ */
+export const BACKUP_SCHEMA_VERSION = 2;
 /** 取り込めるファイルの大きさの上限（5,000 件で約 2.5MB。余裕を見て 20MB） */
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 /** 画面に表示する問題の件数の上限（FR-BK-04） */
@@ -23,6 +28,7 @@ export const FIELD_LABELS = {
   status: 'ステータス',
   priority: '優先度',
   category: 'カテゴリ',
+  color: '色',
   scheduledDate: '予定日',
   dueDate: '期限',
   createdAt: '作成日時',
@@ -53,9 +59,9 @@ export function sameTask(a, b) {
 /**
  * バックアップの内容を作る。並び順は作成日時順（同じなら ID 順）で、毎回同じ順になる。
  * @param {object[]} tasks
- * @param {{appVersion: string, now: string}} options now は ISO 日時
+ * @param {{appVersion: string, now: string, colorLabels?: object|null}} options now は ISO 日時 / colorLabels: 色の名前
  */
-export function createBackup(tasks, { appVersion, now }) {
+export function createBackup(tasks, { appVersion, now, colorLabels = null }) {
   const list = [...tasks]
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map(pickTaskFields);
@@ -65,6 +71,7 @@ export function createBackup(tasks, { appVersion, now }) {
     appVersion,
     exportedAt: now,
     taskCount: list.length,
+    colorLabels: normalizeColorLabels(colorLabels),
     tasks: list,
   };
 }
@@ -114,7 +121,8 @@ function taskProblem(index, task, field, message) {
 
 /**
  * バックアップファイルの内容（文字列）を検証する。
- * 成功: { ok: true, backup: { schemaVersion, appVersion, exportedAt, tasks } }（tasks は既知の項目だけのコピー）
+ * 成功: { ok: true, backup: { schemaVersion, appVersion, exportedAt, tasks, colorLabels } }
+ *   （tasks は既知の項目だけのコピー。colorLabels はファイルにない場合 null。形式 1 のファイルのタスクは色なしとして扱う）
  * 失敗: { ok: false, problems: BackupProblem[]（最大 MAX_REPORTED_ERRORS 件）, total: 問題の総数 }
  * @param {string} text
  */
@@ -168,8 +176,16 @@ export function parseBackup(text) {
     );
   }
 
+  if (hasOwn(data, 'colorLabels')) {
+    for (const error of validateColorLabels(data.colorLabels)) problems.push(fileProblem(error.field, `色の名前: ${error.message}`));
+  }
+
+  // 形式 1 のファイルには色の項目がない → 色なしとして扱う
+  const upgrade = (task) => (data.schemaVersion === 1 && isPlainObject(task) && !hasOwn(task, 'color') ? { ...task, color: null } : task);
+  const tasks = data.tasks.map(upgrade);
+
   const firstIndexById = new Map();
-  data.tasks.forEach((task, index) => {
+  tasks.forEach((task, index) => {
     if (!isPlainObject(task)) {
       problems.push(taskProblem(index, task, null, 'タスクの形式ではありません'));
       return;
@@ -195,9 +211,29 @@ export function parseBackup(text) {
       schemaVersion: data.schemaVersion,
       appVersion: typeof data.appVersion === 'string' ? data.appVersion : null,
       exportedAt: data.exportedAt,
-      tasks: data.tasks.map(pickTaskFields),
+      tasks: tasks.map(pickTaskFields),
+      colorLabels: hasOwn(data, 'colorLabels') ? normalizeColorLabels(data.colorLabels) : null,
     },
   };
+}
+
+/**
+ * 取り込み後の色の名前。
+ * - ファイルに色の名前がない（形式 1）: 今の名前のまま
+ * - 上書き（置換）: ファイルの名前にする
+ * - 追加（マージ）: 今の名前を残し、名前のない色だけファイルの名前を使う
+ */
+export function mergeColorLabels(current, incoming, mode) {
+  const now = normalizeColorLabels(current);
+  if (!incoming) return now;
+  const file = normalizeColorLabels(incoming);
+  if (mode === 'replace') return file;
+  const out = {};
+  for (const color of TASK_COLORS) {
+    const label = now[color] ?? file[color];
+    if (label) out[color] = label;
+  }
+  return out;
 }
 
 /** 問題を 1 行の文にする: "4件目「見積書の修正」の期限（dueDate）: 日付が不正です（…）" */

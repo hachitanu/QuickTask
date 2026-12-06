@@ -163,6 +163,7 @@ export function makeTask(overrides = {}) {
     status: 'todo',
     priority: 'medium',
     category: null,
+    color: null,
     scheduledDate: null,
     dueDate: null,
     createdAt: created,
