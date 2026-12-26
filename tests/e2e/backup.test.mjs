@@ -231,7 +231,7 @@ test('インポート（追加・マージ）: 確認画面の見込みどおり
   assert.ok(await page.evaluate(() => document.activeElement?.textContent.includes('取り込む内容の確認')), '確認画面の見出しへフォーカス');
   assert.match(await page.textContent('.data-facts'), /quicktask-backup-20261201-1800\.json/);
   assert.match(await page.textContent('.data-facts'), /2026\/12\/01 18:00/);
-  assert.equal(await page.textContent('[data-testid="import-summary"]'), '5件（Inbox 1・未着手 2・進行中 1・完了 1）');
+  assert.equal(await page.textContent('[data-testid="import-summary"]'), '5件（Inbox 1・未着手 2・進行中 1・確認待ち 0・完了 1）');
   assert.equal((await page.textContent('[data-testid="merge-preview"]')).trim(), '新規 2件・更新 1件・変更なし 2件（このPCの方が新しい 1件を含む）');
   assert.match(await page.textContent('[data-testid="replace-preview"]'), /現在の 3件をすべて削除し、ファイルの 5件に置き換えます/);
   assert.equal(await page.isChecked('input[name="import-mode"][value="merge"]'), true, '既定は追加（マージ）');

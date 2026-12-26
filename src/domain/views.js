@@ -13,21 +13,22 @@ const pushTo = (map, key, value) => {
 // カンバン
 // ---------------------------------------------------------------------------
 
-export const KANBAN_COLUMNS = ['inbox', 'todo', 'doing', 'done'];
+export const KANBAN_COLUMNS = ['inbox', 'todo', 'doing', 'waiting', 'done'];
 /** 完了列に既定で表示する期間（今日を含む日数） */
 export const DONE_RECENT_DAYS = 14;
 
 /**
- * カンバンの列。Inbox は新しい順、未着手・進行中は 期限超過 → 優先度 → 基準日 → 作成日時、完了は完了日時の新しい順。
+ * カンバンの列。Inbox は新しい順、未着手・進行中・確認待ちは 期限超過 → 優先度 → 基準日 → 作成日時、完了は完了日時の新しい順。
  * 完了列は既定で直近 14 日に完了したものだけ（showAllDone で全件）。
  */
 export function selectKanban(tasks, today, { showAllDone = false } = {}) {
-  const columns = { inbox: [], todo: [], doing: [], done: [] };
+  const columns = { inbox: [], todo: [], doing: [], waiting: [], done: [] };
   for (const task of tasks) columns[task.status]?.push(task);
   const cmp = compareOpenTasks(today);
   columns.inbox.sort(compareNewestFirst);
   columns.todo.sort(cmp);
   columns.doing.sort(cmp);
+  columns.waiting.sort(cmp);
   columns.done.sort(compareCompletedDesc);
 
   const since = addDays(today, -(DONE_RECENT_DAYS - 1));
@@ -37,7 +38,7 @@ export function selectKanban(tasks, today, { showAllDone = false } = {}) {
 
   return {
     columns: showAllDone ? columns : { ...columns, done: columns.done.slice(0, recent) },
-    counts: { inbox: columns.inbox.length, todo: columns.todo.length, doing: columns.doing.length, done: columns.done.length },
+    counts: { inbox: columns.inbox.length, todo: columns.todo.length, doing: columns.doing.length, waiting: columns.waiting.length, done: columns.done.length },
     olderDone: columns.done.length - recent,
     since,
   };

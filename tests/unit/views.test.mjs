@@ -58,6 +58,7 @@ test('カンバン: 列の並び順と、完了列は直近 14 日（今日を�
     t({ title: '高', priority: 'high' }),
     t({ title: '超過', dueDate: '2026-12-01', priority: 'low' }),
     t({ title: '進行中', status: 'doing' }),
+    t({ title: '確認待ち', status: 'waiting' }),
     t({ title: '完了13日前', status: 'done', completedAt: '2026-11-20T03:00:00.000Z' }), // JST 11/20 12:00
     t({ title: '完了14日前', status: 'done', completedAt: '2026-11-19T14:59:00.000Z' }), // JST 11/19 23:59
     t({ title: '完了今日', status: 'done', completedAt: '2026-12-03T00:30:00.000Z' }),
@@ -66,10 +67,11 @@ test('カンバン: 列の並び順と、完了列は直近 14 日（今日を�
   assert.deepEqual(ids(k.columns.inbox), ['inbox新', 'inbox古']);
   assert.deepEqual(ids(k.columns.todo), ['超過', '高', '低']);
   assert.deepEqual(ids(k.columns.doing), ['進行中']);
+  assert.deepEqual(ids(k.columns.waiting), ['確認待ち']);
   assert.deepEqual(ids(k.columns.done), ['完了今日', '完了13日前']);
   assert.equal(k.since, '2026-11-20');
   assert.equal(k.olderDone, 1);
-  assert.deepEqual(k.counts, { inbox: 2, todo: 3, doing: 1, done: 3 });
+  assert.deepEqual(k.counts, { inbox: 2, todo: 3, doing: 1, waiting: 1, done: 3 });
   const all = selectKanban(tasks, TODAY, { showAllDone: true });
   assert.deepEqual(ids(all.columns.done), ['完了今日', '完了13日前', '完了14日前']);
 });
@@ -77,9 +79,10 @@ test('カンバン: 列の並び順と、完了列は直近 14 日（今日を�
 test('カンバン: 隣の列（端では移動しない）', () => {
   assert.equal(adjacentStatus('inbox', -1), null);
   assert.equal(adjacentStatus('inbox', 1), 'todo');
-  assert.equal(adjacentStatus('doing', 1), 'done');
+  assert.equal(adjacentStatus('doing', 1), 'waiting');
   assert.equal(adjacentStatus('done', 1), null);
-  assert.equal(adjacentStatus('done', -1), 'doing');
+  assert.equal(adjacentStatus('waiting', 1), 'done');
+  assert.equal(adjacentStatus('done', -1), 'waiting');
 });
 
 const plannerTasks = () => [

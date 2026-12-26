@@ -211,7 +211,7 @@ test('describeProblem: 何件目・タスク名・項目・理由を 1 行に', 
 });
 
 test('countByStatus: ステータスごとの件数', () => {
-  assert.deepEqual(countByStatus([task({ status: 'inbox' }), task(), task(), task({ status: 'done', completedAt: NOW })]), { inbox: 1, todo: 2, doing: 0, done: 1 });
+  assert.deepEqual(countByStatus([task({ status: 'inbox' }), task(), task(), task({ status: 'done', completedAt: NOW })]), { inbox: 1, todo: 2, doing: 0, waiting: 0, done: 1 });
 });
 
 // ---------------------------------------------------------------------------

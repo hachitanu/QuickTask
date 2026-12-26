@@ -193,7 +193,7 @@ node tools/verify/verify-env.mjs --channel msedge   # Windows：インストー�
 ### 5.1 タスク（Task）
 
 ```js
-/** @typedef {'inbox'|'todo'|'doing'|'done'} TaskStatus */
+/** @typedef {'inbox'|'todo'|'doing'|'waiting'|'done'} TaskStatus */
 /** @typedef {'high'|'medium'|'low'} TaskPriority */
 {
   id: "0b6f2c1e-6a3d-4f7e-9a51-2f3c9d1e8a77", // UUID v4（crypto.randomUUID）

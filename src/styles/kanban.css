@@ -1,10 +1,10 @@
 /* ② カンバン */
 .kanban {
   display: grid;
-  /* 1024px 以上は 4 列を画面内に収める（1024px で 1 列 約 215px） */
-  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  /* 1024px 以上は 5 列を画面内に収める（1024px で 1 列 約 170px） */
+  grid-template-columns: repeat(5, minmax(160px, 1fr));
   align-items: start;
-  gap: 16px;
+  gap: 12px;
   overflow-x: auto;
   padding-bottom: 8px;
 }
@@ -51,6 +51,7 @@
 
 .status-inbox .status-dot { background: var(--status-inbox); }
 .status-doing .status-dot { background: var(--status-doing); }
+.status-waiting .status-dot { background: var(--status-waiting); }
 .status-done .status-dot { background: var(--success); }
 
 .kanban-list {
@@ -227,7 +228,7 @@
 /* 1023px 以下は列幅を固定して横スクロール */
 @media (max-width: 1023px) {
   .kanban {
-    grid-template-columns: repeat(4, 272px);
+    grid-template-columns: repeat(5, 272px);
   }
 }
 

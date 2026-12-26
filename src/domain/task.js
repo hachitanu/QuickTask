@@ -5,8 +5,8 @@
 
 import { isValidDateKey } from './dates.js';
 
-export const STATUSES = ['inbox', 'todo', 'doing', 'done'];
-export const STATUS_LABELS = { inbox: 'Inbox', todo: '未着手', doing: '進行中', done: '完了' };
+export const STATUSES = ['inbox', 'todo', 'doing', 'waiting', 'done'];
+export const STATUS_LABELS = { inbox: 'Inbox', todo: '未着手', doing: '進行中', waiting: '確認待ち', done: '完了' };
 
 export const PRIORITIES = ['high', 'medium', 'low'];
 export const PRIORITY_LABELS = { high: '高', medium: '中', low: '低' };

@@ -258,6 +258,7 @@
 
 .segment-inbox input:checked + span { color: var(--status-inbox-text); }
 .segment-doing input:checked + span { color: var(--status-doing-text); }
+.segment-waiting input:checked + span { color: var(--status-waiting-text); }
 .segment-done input:checked + span { color: var(--success-text); }
 .segment-high input:checked + span { color: var(--danger-text); }
 .segment-medium input:checked + span { color: var(--warning-text); }

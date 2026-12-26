@@ -1,4 +1,4 @@
-// ② カンバン: Inbox／未着手／進行中／完了 の 4 列。ドラッグ＆ドロップ、Shift+←/→、メニューでステータスを変更する。
+// ② カンバン: Inbox／未着手／進行中／確認待ち／完了 の 5 列。ドラッグ＆ドロップ、Shift+←/→、メニューでステータスを変更する。
 // 列内の並びは自動（ドロップした位置ではなく、並び順のルールで決まる）。
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -24,6 +24,7 @@ const EMPTY_TEXT = {
   inbox: '上の入力欄から追加したタスクがここに入ります',
   todo: 'まだ手を付けていないタスクはありません',
   doing: '進行中のタスクはありません',
+  waiting: '確認待ちのタスクはありません',
   done: `直近${DONE_RECENT_DAYS}日に完了したタスクはありません`,
 };
 

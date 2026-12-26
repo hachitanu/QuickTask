@@ -15,7 +15,7 @@ const INTERACTION_LIMIT_MS = 100;
 const SWITCH_LIMIT_MS = 100; // 画面切替（全件の集計と描画を含む）
 
 function generateTasks(count) {
-  const statuses = ['inbox', 'todo', 'doing', 'done'];
+  const statuses = ['inbox', 'todo', 'doing', 'waiting', 'done'];
   return Array.from({ length: count }, (_, i) => {
     const status = statuses[i % 4];
     const day = String(1 + (i % 28)).padStart(2, '0');

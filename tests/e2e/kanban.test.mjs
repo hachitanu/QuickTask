@@ -20,7 +20,7 @@ async function openKanban(tasks) {
   return app;
 }
 
-test('カンバン: 4 列の件数と並び順、完了列は直近 14 日だけ表示する', async (t) => {
+test('カンバン: 5 列の件数と並び順、完了列は直近 14 日だけ表示する', async (t) => {
   const app = await openKanban([
     makeTask({ title: 'inbox古', status: 'inbox' }),
     makeTask({ title: 'inbox新', status: 'inbox' }),
@@ -37,7 +37,7 @@ test('カンバン: 4 列の件数と並び順、完了列は直近 14 日だけ
   const headers = await page.$$eval('.kanban-column-header', (els) =>
     els.map((h) => [h.querySelector('.kanban-column-title').textContent, h.querySelector('.panel-count').textContent]),
   );
-  assert.deepEqual(headers, [['Inbox', '2'], ['未着手', '3'], ['進行中', '1'], ['完了', '3']]);
+  assert.deepEqual(headers, [['Inbox', '2'], ['未着手', '3'], ['進行中', '1'], ['確認待ち', '0'], ['完了', '3']]);
   assert.deepEqual(await titles(page, 'inbox'), ['inbox新', 'inbox古'], 'Inbox は新しい順');
   assert.deepEqual(await titles(page, 'todo'), ['超過', '高', '低'], '期限超過 → 優先度');
   assert.deepEqual(await titles(page, 'done'), ['完了今日', '完了13日前'], '完了は直近 14 日（今日を含む）');
@@ -94,7 +94,7 @@ test('カンバン: Shift+←/→ でカードを隣の列へ移動し、フォ�
   await page.keyboard.press('Shift+ArrowLeft'); // 左端では何もしない
   assert.equal(await focusedColumn(), 'inbox');
 
-  for (const expected of ['todo', 'doing', 'done']) {
+  for (const expected of ['todo', 'doing', 'waiting', 'done']) {
     await page.keyboard.press('Shift+ArrowRight');
     await page.waitForSelector(`${column(expected)} ${card('キーボードで移動')}`);
     await page.waitForFunction((s) => document.activeElement?.closest('.kanban-column')?.dataset.status === s, expected);
@@ -102,10 +102,10 @@ test('カンバン: Shift+←/→ でカードを隣の列へ移動し、フォ�
   }
   assert.equal((await stored(page, 'キーボードで移動')).status, 'done');
   await page.keyboard.press('Shift+ArrowLeft');
-  await page.waitForSelector(`${column('doing')} ${card('キーボードで移動')}`);
-  await page.waitForFunction(() => document.activeElement?.closest('.kanban-column')?.dataset.status === 'doing');
+  await page.waitForSelector(`${column('waiting')} ${card('キーボードで移動')}`);
+  await page.waitForFunction(() => document.activeElement?.closest('.kanban-column')?.dataset.status === 'waiting');
   assert.equal((await stored(page, 'キーボードで移動')).completedAt, null);
-  assert.equal(await page.textContent('[aria-live="polite"].visually-hidden'), '「キーボードで移動」を進行中に移動しました');
+  assert.equal(await page.textContent('[aria-live="polite"].visually-hidden'), '「キーボードで移動」を確認待ちに移動しました');
   await assertClean(t, app, assert);
 });
 
