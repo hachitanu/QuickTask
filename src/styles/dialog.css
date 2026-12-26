@@ -18,6 +18,7 @@
 /* 見出し・本文・操作ボタン（フッター）からなるダイアログは、縦が短い画面でも見出しとフッターを常に表示し、
    本文だけをスクロールする（1366×768 の PC を 125% 表示にした場合など。Phase 5 で確認） */
 .dialog-detail[open],
+.dialog-setup[open],
 .dialog-data[open],
 .dialog-desktop[open],
 .dialog-shortcuts[open],
@@ -28,6 +29,7 @@
 }
 
 .detail,
+.setup,
 .data-manager,
 .desktop-guide,
 .shortcuts,
@@ -40,6 +42,8 @@
 
 .detail-header,
 .detail-footer,
+.setup-header,
+.setup-footer,
 .data-header,
 .data-footer,
 .desktop-guide-header,
@@ -51,6 +55,7 @@
 }
 
 .detail-body,
+.setup-body,
 .data-body,
 .desktop-guide-body,
 .shortcuts-body,
@@ -345,6 +350,49 @@
   .detail-footer {
     flex-wrap: wrap;
   }
+}
+
+/* ---- 追加した直後の設定（決定 Q14） ---- */
+.dialog-setup {
+  width: min(400px, calc(100vw - 32px));
+}
+
+.setup-header {
+  padding: 20px 24px 12px;
+}
+
+.setup-added {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.setup-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 4px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 24px 20px;
+}
+
+.setup-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px 20px;
 }
 
 /* ---- デスクトップアプリとして使う ---- */

@@ -99,11 +99,19 @@ export async function waitReady(page) {
   await page.waitForSelector('.app[data-phase="ready"]', { timeout: 10_000 });
 }
 
-/** クイック追加でタスクを登録し、保存完了（入力欄が空になる）まで待つ */
+/** 追加した直後の設定画面（決定 Q14）が開くのを待ち、何も選ばずに閉じる */
+export async function closeSetup(page, key = 'Enter') {
+  await page.waitForSelector('dialog.dialog-setup[open]');
+  await page.keyboard.press(key);
+  await page.waitForSelector('dialog.dialog-setup:not([open])', { state: 'attached' });
+}
+
+/** クイック追加でタスクを登録し、保存完了（入力欄が空になる）まで待って、設定画面を閉じる */
 export async function quickAdd(page, title) {
   await page.fill('#quick-add-input', title);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#quick-add-input').value === '');
+  await closeSetup(page);
 }
 
 /** IndexedDB の全タスクを読む（画面ではなく保存内容を確認するため） */

@@ -10,6 +10,7 @@ import { todayKey } from '../domain/dates.js';
  * @property {object[]} tasks 全タスク（IndexedDB と同じ内容をメモリに保持）
  * @property {string} today ローカル日付 "YYYY-MM-DD"（日付が変わると更新）
  * @property {string|null} detailTaskId 詳細モーダルで開いているタスク
+ * @property {{taskId: string, resolve: (result: 'done'|'detail') => void}|null} setup 追加した直後の設定画面（決定 Q14）
  * @property {object|null} confirm 確認ダイアログ
  * @property {boolean} desktopGuideOpen 「デスクトップアプリとして使う」案内
  * @property {boolean} shortcutsOpen ショートカット一覧
@@ -29,6 +30,7 @@ let state = {
   tasks: [],
   today: todayKey(),
   detailTaskId: null,
+  setup: null,
   confirm: null,
   desktopGuideOpen: false,
   shortcutsOpen: false,

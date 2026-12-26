@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_URL, assertClean, installWriteFailure, openApp, readStoredTasks, screenshot, waitReady } from './helpers.mjs';
+import { APP_URL, assertClean, closeSetup, installWriteFailure, openApp, readStoredTasks, screenshot, waitReady } from './helpers.mjs';
 
 const NOW = new Date('2026-12-03T10:00:00+09:00');
 const CAPTURE_URL = `${APP_URL}#/capture`;
@@ -69,13 +69,18 @@ test('すぐに Inbox に追加: 入力欄だけのウィンドウで Enter → 
 
   const closed = closedWithin(page, 3000);
   await page.keyboard.press('Enter');
+  // 期限・色などを決める画面（決定 Q14）。選んでから Enter で閉じると、ウィンドウも閉じる
+  await page.waitForSelector('dialog.dialog-setup[open]');
+  await page.click('dialog.dialog-setup .color-option.color-red');
+  await page.focus('#setup-due');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('.capture-status.is-saved:has-text("「見積書の確認を依頼」を Inbox に追加しました")');
   assert.equal(await closed, true, '保存したらウィンドウを閉じる');
 
   const stored = await readStoredTasks(main);
   assert.deepEqual(
-    stored.map((x) => [x.title, x.status, x.scheduledDate, x.dueDate]),
-    [['見積書の確認を依頼', 'inbox', null, null]],
+    stored.map((x) => [x.title, x.status, x.color, x.dueDate]),
+    [['見積書の確認を依頼', 'inbox', 'red', null]],
   );
   await main.waitForSelector('.panel-inbox .task-row:has-text("見積書の確認を依頼")', { timeout: 2000 });
   await assertCleanAfterClose(app, [main]);
@@ -116,6 +121,7 @@ test('すぐに Inbox に追加: 保存に失敗したら閉じずに入力を�
   });
   const closed = closedWithin(page, 3000);
   await page.keyboard.press('Enter');
+  await closeSetup(page).catch(() => {}); // 閉じるとウィンドウもすぐ閉じる
   assert.equal(await closed, true);
   const check = await openMain(app);
   assert.deepEqual((await readStoredTasks(check)).map((x) => x.title), ['容量不足のとき']);
@@ -130,10 +136,12 @@ test('すぐに Inbox に追加: 通常のタブで開いて閉じられない�
   assert.ok((await page.evaluate(() => history.length)) > 1, '別のページから移ってきたタブ（自分では閉じられない）');
   await page.keyboard.type('タブで追加');
   await page.keyboard.press('Enter');
+  await closeSetup(page);
   await page.waitForSelector('.capture-status:has-text("続けて入力するか、Ctrl+W で閉じてください")');
   assert.equal(await page.inputValue('#capture-input'), '');
   await page.keyboard.type('続けて追加');
   await page.keyboard.press('Enter');
+  await closeSetup(page);
   await page.waitForSelector('.capture-status:has-text("「続けて追加」を Inbox に追加しました。続けて入力するか")');
   assert.deepEqual((await readStoredTasks(page)).map((x) => x.title).sort(), ['タブで追加', '続けて追加']);
   await page.keyboard.press('Escape');

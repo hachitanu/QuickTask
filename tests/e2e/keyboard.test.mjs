@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertClean, installWriteFailure, makeTask, openApp, quickAdd, readStoredTasks, seedTasks, waitReady } from './helpers.mjs';
+import { assertClean, closeSetup, installWriteFailure, makeTask, openApp, quickAdd, readStoredTasks, seedTasks, waitReady } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする
 const NOW = new Date('2026-12-03T10:00:00+09:00');
@@ -342,6 +342,7 @@ test('IME: 変換を確定する Enter では登録しない（クイック追�
   assert.equal((await readStoredTasks(page)).length, 1, '確定の Enter では登録しない');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#quick-add-input').value === '');
+  await closeSetup(page);
   assert.ok(await stored(page, '見積'));
 
   // 今日・今週の追加欄
@@ -355,6 +356,7 @@ test('IME: 変換を確定する Enter では登録しない（クイック追�
   assert.equal(await stored(page, '会議'), undefined);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#planner-add-2026-12-03').value === '');
+  await closeSetup(page);
   assert.equal((await stored(page, '会議')).scheduledDate, '2026-12-03');
 
   // カレンダーの追加欄
@@ -366,6 +368,7 @@ test('IME: 変換を確定する Enter では登録しない（クイック追�
   assert.equal(await stored(page, '資料'), undefined);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#calendar-add').value === '');
+  await closeSetup(page);
   assert.ok(await stored(page, '資料'));
 
   // 詳細のタスク名（Enter で確定して保存する欄）
@@ -402,6 +405,7 @@ test('キーボードだけで主要操作が完結する: 追加 → 詳細で�
   await kb.type('キーボードだけのタスク');
   await kb.press('Enter');
   await page.waitForFunction(() => document.querySelector('#quick-add-input').value === '');
+  await closeSetup(page);
   assert.equal((await titleOf('キーボードだけのタスク')).status, 'inbox');
 
   // 2. カンバンへ移り、カードを Enter で開く
@@ -467,6 +471,7 @@ test('キーボードだけで主要操作が完結する: 追加 → 詳細で�
   await kb.type('カレンダーで追加');
   await kb.press('Enter');
   await page.waitForSelector('.calendar-cell[data-date="2026-12-04"] .calendar-chip');
+  await closeSetup(page);
   task = await titleOf('カレンダーで追加');
   assert.deepEqual([task.status, task.scheduledDate], ['todo', '2026-12-04']);
 
@@ -482,6 +487,7 @@ test('キーボードだけで主要操作が完結する: 追加 → 詳細で�
   await waitFocus(page, () => document.activeElement?.id === 'planner-add-2026-12-02');
   await kb.type('水曜に追加');
   await kb.press('Enter');
+  await closeSetup(page);
   await page.waitForSelector('.panel-day .task-row');
   await kb.press('Escape');
   await waitFocus(page, () => document.activeElement?.matches('.day-add-button'));

@@ -1,8 +1,8 @@
 // 日付を決めてタスクを追加する 1 行の入力欄（今日・今週、カレンダー）
-// クイック追加と同じく: Enter で登録（IME 変換確定の Enter は無視）、成功したら空にしてフォーカスを保つ、失敗したら入力を残す。
+// クイック追加と同じく: Enter で登録（IME 変換確定の Enter は無視）、成功したら空にして期限・色などを決める画面を開く、失敗したら入力を残す。
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { addTask } from '../state/actions.js';
+import { addTask, openSetup } from '../state/actions.js';
 import { LIMITS } from '../domain/task.js';
 import { Icon } from './Icon.jsx';
 import { cx } from './TaskParts.jsx';
@@ -36,7 +36,10 @@ export function InlineAdd({ id, label, placeholder, makeInput, autoFocus = false
     const task = await addTask({ title: submitted, ...makeInput() });
     busy.current = false;
     // 保存を待つ間に続けて入力された文字は残す
-    if (task) setValue((v) => (v.startsWith(submitted) ? v.slice(submitted.length).trimStart() : v));
+    if (!task) return;
+    setValue((v) => (v.startsWith(submitted) ? v.slice(submitted.length).trimStart() : v));
+    ref.current?.focus();
+    openSetup(task.id);
   };
 
   return (

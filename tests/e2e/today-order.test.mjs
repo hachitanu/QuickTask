@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_URL, assertClean, makeTask, openApp, readStoredTasks, screenshot, seedTasks, waitReady } from './helpers.mjs';
+import { APP_URL, assertClean, closeSetup, makeTask, openApp, readStoredTasks, screenshot, seedTasks, waitReady } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする
 const NOW = new Date('2026-12-03T10:00:00+09:00');
@@ -95,6 +95,7 @@ test('やる順: Shift+↑/↓ で並べ替えると 1 つの「やる順」の�
   await page.click('.planner .panel-today .day-add-button');
   await page.fill('#planner-add-2026-12-03', '追加の電話');
   await page.keyboard.press('Enter');
+  await closeSetup(page);
   await page.waitForFunction(() => document.querySelectorAll('.planner .panel-today .today-list .task-row').length === 5);
   const added = (await readStoredTasks(page)).find((x) => x.title === '追加の電話');
   assert.deepEqual(await order(page, '.planner .panel-today'), ['t-3', 't-1', 'o-1', 't-2', added.id]);

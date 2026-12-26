@@ -4,7 +4,7 @@
 // Windows 標準の Win+1 で、QuickTask を開いていなくてもどこからでも呼び出せる（2026-12-06 に Ctrl+Alt+Q から変更）。
 // Web ページは OS 全体のキー入力を受け取れないため、起動は Windows の標準機能に任せる。
 //
-// - タスク名を入れて Enter → Inbox に保存 → 保存できたら「追加しました」を見せてウィンドウを閉じる
+// - タスク名を入れて Enter → Inbox に保存 → 期限・色などを決める画面（決定 Q14）→ 閉じると「追加しました」を見せてウィンドウを閉じる
 // - Esc → 何もせずに閉じる。保存に失敗した場合は閉じずに入力を残す
 // - 開いている QuickTask の画面には、タブ間の同期ですぐ反映される
 // - ページが自分でウィンドウを閉じられるのは、そのウィンドウの履歴が 1 件だけのとき（Chromium の仕様。Phase 5 後に確認）。
@@ -12,12 +12,13 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAppState } from '../../state/store.js';
-import { addTask } from '../../state/actions.js';
+import { addTask, openSetup } from '../../state/actions.js';
 import { LIMITS } from '../../domain/task.js';
 import { Icon, Logo } from '../../components/Icon.jsx';
 import { Toasts } from '../../components/Toasts.jsx';
 import { cx } from '../../components/TaskParts.jsx';
 import { ErrorScreen } from '../../app/ErrorScreen.jsx';
+import { TaskSetupDialog } from '../task-setup/TaskSetupDialog.jsx';
 import { isImeComposing } from '../quick-add/QuickAdd.jsx';
 
 /** 「追加しました」を見せてから閉じるまでの時間 */
@@ -79,6 +80,7 @@ export function CaptureApp() {
     setAdded(task.title);
     setValue('');
     setStatus('saved');
+    await openSetup(task.id);
     await new Promise((resolve) => setTimeout(resolve, CAPTURE_CLOSE_DELAY_MS));
     const closed = await closeWindow();
     busy.current = false;
@@ -132,7 +134,7 @@ export function CaptureApp() {
             readOnly={locked}
             maxLength={LIMITS.title}
             placeholder="タスク名を入力して Enter"
-            aria-label="Inbox に追加するタスク名（Enter で追加して閉じる、Esc で閉じる）"
+            aria-label="Inbox に追加するタスク名（Enter で追加、Esc で閉じる）"
             aria-describedby="capture-status"
             autocomplete="off"
             spellcheck={false}
@@ -160,13 +162,14 @@ export function CaptureApp() {
           {status === 'cannot-close' && <span>このウィンドウは Ctrl+W で閉じてください</span>}
           {(status === 'idle' || status === 'saving') && (
             <span class="capture-keys">
-              <kbd>Enter</kbd> 追加して閉じる
+              <kbd>Enter</kbd> 追加
               <span class="dot-sep">・</span>
               <kbd>Esc</kbd> 閉じる
             </span>
           )}
         </p>
       </div>
+      <TaskSetupDialog canOpenDetail={false} />
       <Toasts />
     </main>
   );

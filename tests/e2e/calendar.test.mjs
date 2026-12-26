@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertClean, makeTask, openApp, readStoredTasks, screenshot, seedTasks } from './helpers.mjs';
+import { assertClean, closeSetup, makeTask, openApp, readStoredTasks, screenshot, seedTasks } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする
 const NOW = new Date('2026-12-03T10:00:00+09:00');
@@ -71,6 +71,7 @@ test('カレンダー: 選んだ日に追加（予定日=その日・未着手�
   await page.fill('#calendar-add', '10日の作業');
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${cell('2026-12-10')} ${chip('10日の作業')}`);
+  await closeSetup(page);
   const task = await stored(page, '10日の作業');
   assert.equal(task.status, 'todo');
   assert.equal(task.scheduledDate, '2026-12-10');

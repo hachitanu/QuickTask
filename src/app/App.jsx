@@ -9,6 +9,7 @@ import { ErrorScreen } from './ErrorScreen.jsx';
 import { QuickAdd, focusQuickAdd } from '../features/quick-add/QuickAdd.jsx';
 import { Dashboard } from '../features/dashboard/Dashboard.jsx';
 import { TaskDetailDialog } from '../features/task-detail/TaskDetailDialog.jsx';
+import { TaskSetupDialog } from '../features/task-setup/TaskSetupDialog.jsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.jsx';
 import { Toasts } from '../components/Toasts.jsx';
 import { DesktopGuideDialog } from '../features/desktop/DesktopGuideDialog.jsx';
@@ -107,6 +108,8 @@ export function App() {
           {phase === 'ready' && <Screen route={route} />}
         </main>
       </div>
+      {/* 詳細より先に置く（「詳しく入力」では、設定画面が閉じてから詳細が開く） */}
+      <TaskSetupDialog />
       <TaskDetailDialog />
       <ConfirmDialog />
       <DesktopGuideDialog />

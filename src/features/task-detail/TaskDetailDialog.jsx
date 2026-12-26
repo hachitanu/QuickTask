@@ -6,13 +6,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { useAppState } from '../../state/store.js';
 import { closeDetail, confirmDelete, deleteTask, openColorLabels, toggleComplete, updateTask } from '../../state/actions.js';
 import {
-  LIMITS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, TASK_COLORS, cleanCategory, cleanTitle, colorLabel,
+  LIMITS, PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, cleanCategory, cleanTitle,
 } from '../../domain/task.js';
 import { selectCategories } from '../../domain/selectors.js';
-import { MAX_DATE_KEY, MIN_DATE_KEY, addDays, formatDateTime, isValidDateKey, startOfNextWeek } from '../../domain/dates.js';
+import { formatDateTime } from '../../domain/dates.js';
 import { Dialog } from '../../components/Dialog.jsx';
 import { Icon } from '../../components/Icon.jsx';
-import { Checkbox, ColorDot, cx } from '../../components/TaskParts.jsx';
+import { Checkbox, cx } from '../../components/TaskParts.jsx';
+import { ColorField, DateField, Segmented } from '../../components/TaskFields.jsx';
 import { isImeComposing } from '../quick-add/QuickAdd.jsx';
 
 const DESCRIPTION_DEBOUNCE_MS = 400;
@@ -248,7 +249,7 @@ function DetailContent({ task, flushRef, onClose }) {
             options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
             onChange={(priority) => save({ priority })}
           />
-          <ColorField value={task.color} onChange={(color) => save({ color })} />
+          <ColorField name="detail-color" onEditLabels={openColorLabels} value={task.color} onChange={(color) => save({ color })} />
           <DateField id="detail-scheduled" label="予定日" value={task.scheduledDate} today={today} onChange={(v) => save({ scheduledDate: v })} />
           <DateField id="detail-due" label="期限" value={task.dueDate} today={today} onChange={(v) => save({ dueDate: v })} />
           {dateWarning && (
@@ -295,98 +296,6 @@ function DetailContent({ task, flushRef, onClose }) {
         </span>
         <SaveIndicator state={saveState} />
       </footer>
-    </div>
-  );
-}
-
-function Segmented({ name, label, value, options, onChange }) {
-  return (
-    <fieldset class="field segmented-field">
-      <legend class="field-label">{label}</legend>
-      <div class={`segmented segmented-${name}`}>
-        {options.map((o) => (
-          <label key={o.value} class={`segment segment-${o.value}`}>
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            <span>{o.label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** 色の選択（決定 Q12）。なし＋8 色のラジオボタン。色の名前は「色の名前を設定」で付ける */
-function ColorField({ value, onChange }) {
-  const labels = useAppState((s) => s.colorLabels);
-  const options = [null, ...TASK_COLORS];
-  const name = (c) => (c ? colorLabel(c, labels) : '色なし');
-  return (
-    <fieldset class="field color-field">
-      <legend class="field-label">色</legend>
-      <div class="color-options">
-        {options.map((c) => (
-          <label key={c ?? 'none'} class={cx('color-option', c ? `color-${c}` : 'is-none')} title={name(c)}>
-            <input type="radio" name="detail-color" value={c ?? ''} checked={(value ?? null) === c} aria-label={name(c)} onChange={() => onChange(c)} />
-            <span class="color-swatch" aria-hidden="true">
-              {c === null && <Icon name="x" size={12} />}
-            </span>
-          </label>
-        ))}
-      </div>
-      <div class="color-field-foot">
-        <span class="color-current">
-          {value && <ColorDot color={value} />}
-          {name(value)}
-        </span>
-        <button type="button" class="btn btn-ghost btn-xs color-labels-open" onClick={openColorLabels}>
-          色の名前を設定
-        </button>
-      </div>
-    </fieldset>
-  );
-}
-
-function DateField({ id, label, value, today, onChange }) {
-  const quick = [
-    ['今日', today],
-    ['明日', addDays(today, 1)],
-    ['来週', startOfNextWeek(today)],
-  ];
-  return (
-    <div class="field">
-      <label class="field-label" for={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        class="input input-date"
-        type="date"
-        min={MIN_DATE_KEY}
-        max={MAX_DATE_KEY}
-        value={value ?? ''}
-        onChange={(e) => {
-          const el = e.currentTarget;
-          if (el.value === '') {
-            if (value !== null) onChange(null);
-            return;
-          }
-          // 年の入力途中（0002 など）や範囲外は保存しない
-          if (!el.validity.valid || !isValidDateKey(el.value) || el.value === value) return;
-          onChange(el.value);
-        }}
-      />
-      <div class="quick-dates" role="group" aria-label={`${label}をすばやく設定`}>
-        {quick.map(([text, date]) => (
-          <button key={text} type="button" class={cx('quick-date', value === date && 'is-active')} aria-pressed={value === date} onClick={() => onChange(date)}>
-            {text}
-          </button>
-        ))}
-        {value && (
-          <button type="button" class="quick-date" onClick={() => onChange(null)} aria-label={`${label}をクリア`}>
-            クリア
-          </button>
-        )}
-      </div>
     </div>
   );
 }

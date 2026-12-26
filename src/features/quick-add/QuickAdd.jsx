@@ -1,9 +1,10 @@
 // クイック追加欄（全画面の上部に常時表示）
 // - Enter でタスク名だけを Inbox に登録。日本語入力の変換確定の Enter では登録しない
-// - 保存に成功したら欄を空にしてフォーカスを維持（連続登録できる）。失敗したら入力を残す
+// - 保存に成功したら欄を空にして、期限・色などを決める画面を開く（決定 Q14）。閉じると欄にフォーカスが戻り、続けて登録できる
+// - 失敗したら入力を残す
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addTask, openDetail, showToast } from '../../state/actions.js';
+import { addTask, openDetail, openSetup, showToast } from '../../state/actions.js';
 import { LIMITS } from '../../domain/task.js';
 import { Icon } from '../../components/Icon.jsx';
 import { cx } from '../../components/TaskParts.jsx';
@@ -51,6 +52,8 @@ export function QuickAdd({ disabled }) {
     if (!task) return; // 失敗時は入力を残す（通知は addTask が出す）
     // 保存を待つ間に続けて入力された文字は消さない
     setValue((current) => (current.startsWith(submitted) ? current.slice(submitted.length).trimStart() : current));
+    inputRef.current?.focus(); // ［追加］ボタンで登録した場合も、閉じたあと欄に戻す
+    if ((await openSetup(task.id)) === 'detail') return;
     showToast({
       key: 'quick-add',
       kind: 'success',

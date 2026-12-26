@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertClean, makeTask, openApp, readStoredTasks, screenshot, seedTasks } from './helpers.mjs';
+import { assertClean, closeSetup, makeTask, openApp, readStoredTasks, screenshot, seedTasks } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする。今週 = 11/30(月)〜12/6(日)
 const NOW = new Date('2026-12-03T10:00:00+09:00');
@@ -138,9 +138,11 @@ test('今日・今週: 選んだ日に追加すると 予定日=その日・未�
   await page.fill(input, '土曜の作業');
   await page.keyboard.press('Enter');
   await page.waitForFunction((sel) => document.querySelector(sel).value === '', input);
+  await closeSetup(page);
   await page.fill(input, '土曜の作業2');
   await page.keyboard.press('Enter');
   await page.waitForFunction((sel) => document.querySelector(sel).value === '', input);
+  await closeSetup(page);
   assert.deepEqual(await rows(page, '.panel-day'), ['土曜の作業', '土曜の作業2']);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'planner-add-2026-12-05', '続けて入力できる');
   const stored = (await readStoredTasks(page)).map((t) => [t.title, t.status, t.scheduledDate]).sort();
@@ -158,6 +160,7 @@ test('今日・今週: 選んだ日に追加すると 予定日=その日・未�
   await page.click('.panel-today button:has-text("今日に追加")');
   await page.fill('#planner-add-2026-12-03', '今日の作業');
   await page.keyboard.press('Enter');
+  await closeSetup(page);
   await page.waitForSelector('.panel-today .task-row');
   assert.deepEqual(await rows(page, '.panel-today'), ['今日の作業']);
   await assertClean(t, app, assert);

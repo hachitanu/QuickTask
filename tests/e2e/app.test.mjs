@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  assertClean, installWriteFailure, makeTask, openApp, quickAdd, readStoredTasks, screenshot, seedTasks, waitReady,
+  assertClean, closeSetup, installWriteFailure, makeTask, openApp, quickAdd, readStoredTasks, screenshot, seedTasks, waitReady,
 } from './helpers.mjs';
 
 // 2026-12-03（木）10:00 JST を「今日」とする。今週 = 11/30(月)〜12/6(日)
@@ -37,6 +37,7 @@ test('クイック追加: Enter で Inbox に登録・連続登録・入力欄�
     await page.keyboard.type(title);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('#quick-add-input').value === '');
+    await closeSetup(page);
   }
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'quick-add-input', 'フォーカスを維持');
   assert.deepEqual(await rowTitles(page, '.panel-inbox'), ['顧客への回答メール', 'テスト仕様書の作成', '見積書の修正（A社）'], 'Inbox は新しい順');

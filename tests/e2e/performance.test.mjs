@@ -70,6 +70,10 @@ test('性能: 5,000 件で起動 1 秒以内、追加・完了の反映 100ms �
     return results;
   });
 
+  // 追加した直後の設定画面（決定 Q14）を閉じる
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog.dialog-setup:not([open])', { state: 'attached' });
+
   const complete = await page.evaluate(async () => {
     const doneCount = () => document.querySelector('.is-done-group .group-count')?.textContent ?? '0';
     const results = [];

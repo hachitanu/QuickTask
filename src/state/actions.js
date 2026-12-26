@@ -138,6 +138,25 @@ export function closeDetail() {
 }
 
 /**
+ * 追加した直後のタスクの期限・色などを決める画面を開く（決定 Q14）。タスクは保存済みなので、何も選ばずに閉じてもよい。
+ * @returns {Promise<'done'|'detail'>} 閉じたときに解決する。'detail' は「詳しく入力」で詳細画面へ移った場合
+ */
+export function openSetup(taskId) {
+  return new Promise((resolve) => {
+    getState().setup?.resolve('done');
+    // 前のタスクの「追加しました」が、次のタスクの設定画面に残らないようにする
+    setState((s) => ({ setup: { taskId, resolve }, toasts: s.toasts.filter((t) => t.key !== 'quick-add') }));
+  });
+}
+
+export function closeSetup(result = 'done') {
+  const current = getState().setup;
+  if (!current) return;
+  setState(result === 'detail' ? { setup: null, detailTaskId: current.taskId } : { setup: null });
+  current.resolve(result);
+}
+
+/**
  * 確認ダイアログを表示し、結果（true=実行）を返す。
  * @param {{title: string, message: string, confirmLabel: string, danger?: boolean}} options
  */
@@ -157,7 +176,7 @@ export function resolveConfirm(result) {
 
 export const isModalOpen = () => {
   const s = getState();
-  return !!(s.detailTaskId || s.confirm || s.desktopGuideOpen || s.shortcutsOpen || s.dataManagerOpen || s.colorLabelsOpen);
+  return !!(s.detailTaskId || s.setup || s.confirm || s.desktopGuideOpen || s.shortcutsOpen || s.dataManagerOpen || s.colorLabelsOpen);
 };
 
 export function openColorLabels() {

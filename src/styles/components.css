@@ -208,7 +208,8 @@
   background: var(--accent-hover);
 }
 
-.quick-add-submit kbd {
+.quick-add-submit kbd,
+.setup-footer .btn-primary kbd {
   border-color: rgb(255 255 255 / 0.35);
   background: rgb(255 255 255 / 0.15);
   color: #fff;

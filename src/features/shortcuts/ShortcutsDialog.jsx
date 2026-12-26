@@ -41,7 +41,7 @@ const GROUPS = [
   {
     title: '入力欄',
     items: [
-      { keys: [['Enter']], label: '登録（日本語の変換を確定する Enter では登録しません）' },
+      { keys: [['Enter']], label: '登録し、期限・色などを選ぶ画面を開く（もう一度 Enter で閉じる）。日本語の変換を確定する Enter では登録しません' },
       { keys: [['Esc']], label: '入力欄から抜ける（日付ごとの追加欄は閉じる）' },
     ],
   },
